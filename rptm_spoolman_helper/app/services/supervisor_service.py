@@ -63,6 +63,7 @@ class SupervisorClient:
                         continue
                     response.raise_for_status()
                     payloads.append(response.json())
+                    break
                 except (httpx.HTTPError, ValueError) as exc:
                     last_error = exc
 

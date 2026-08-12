@@ -68,7 +68,10 @@ def test_ui_splits_real_virtual_and_keeps_raw_logs() -> None:
     assert 'id="language-switch-button"' in template
     assert "virtual_location_mappings" in script
     assert "first free virtual slot" in script
-    assert "Originale Logzeile" in script
+    assert "classifySyncLogLine" in script
+    assert "log-deduction" in css
+    assert "log-assignment" in css
+    assert "log-unassigned" in css
     assert "entry.raw" in script
     assert "data-open-label-editor" in capture
     assert "/qr.svg" in capture

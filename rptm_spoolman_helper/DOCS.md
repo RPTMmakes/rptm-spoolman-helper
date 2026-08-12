@@ -1,6 +1,6 @@
 # RPTM Spoolman Helper 1.0.0
 
-RPTM Spoolman Helper provides a Home Assistant interface for Spoolman with guided product-line/color workflows, controlled write operations, SpoolmanSync slot assignments and thermal-label QR workflows.
+RPTM Spoolman Helper is a Home Assistant companion interface for Spoolman. It keeps Spoolman as the inventory source of truth while presenting filament as **product line → color → physical spool/refill** and adding QR/label and SpoolmanSync workflows around it.
 
 ## Setup
 
@@ -14,11 +14,14 @@ RPTM Spoolman Helper provides a Home Assistant interface for Spoolman with guide
 
 The Helper intentionally presents inventory as **product line → color → physical unit**.
 
-- **New capture** creates a new product line and one or more colors/physical units.
-- **Add spool/refill** first selects the product line, then an existing or new color.
+- **New capture** uses two steps: product-line master data, then colors and physical units.
+- The final button saves the completed capture directly to Spoolman; there is no separate API-review step in the normal UI.
+- **Add spool/refill** first selects the product line, then an existing or new color, and saves directly.
 - **+ Spool** on a spool creates another physical unit of the exact same color.
 - **+ Other color** derives a new color from the same product line while preserving the physical context (spool/refill/respool).
 - The purchase price is stored per physical spool/refill, allowing bulk and later single purchases to have different prices.
+
+Before any supported write is sent, the backend still validates the planned operations against the Helper's server-side allowlist and checks required Helper metadata. This validation is intentionally kept out of the normal capture UI.
 
 ## Spool lifecycle and corrections
 
@@ -31,7 +34,9 @@ The Helper intentionally presents inventory as **product line → color → phys
 
 ## Writing data
 
-`write_enabled` controls the server-side write gate. Supported workflows still use preview and confirmation before execution. The Helper restricts writes to implemented allowlisted operations and verifies critical changes by reading them back from Spoolman. Existing unrelated extra fields are preserved.
+The installed LIVE app is write-capable by design. Supported operations are restricted server-side rather than by a user-facing test switch. Critical changes are verified by reading them back from Spoolman after execution, and unrelated existing extra fields are preserved.
+
+Permanent deletion is the exception: because it is irreversible, it keeps a separate explicit confirmation.
 
 ## QR and direct links
 

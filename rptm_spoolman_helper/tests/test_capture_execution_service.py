@@ -294,11 +294,12 @@ def test_execution_adds_new_location_before_spool() -> None:
         build_capture_preview(request, CATALOG, create_missing_locations=True),
     )
 
-    assert registered["can_execute"] is False
-    with pytest.raises(CaptureExecutionError) as exc:
-        asyncio.run(service.execute(registered["preview_id"], "WRITE_TO_SPOOLMAN"))
-    assert exc.value.key == "error.operation_not_allowed"
-    assert client.calls == []
+    assert registered["can_execute"] is True
+    result = asyncio.run(service.execute(registered["preview_id"], "WRITE_TO_SPOOLMAN"))
+    assert client.calls[0][0] == "setting_locations"
+    assert client.calls[0][1] == ["RPTM Testlager", "Schrank"]
+    assert client.calls[-1][0] == "spool"
+    assert result["executed_operations"] >= 2
 
 
 def test_missing_extra_fields_are_created_via_field_api_before_inventory() -> None:

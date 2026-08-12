@@ -11,13 +11,12 @@ def test_runtime_still_defaults_to_a_closed_write_gate_without_addon_env() -> No
     assert settings.preview_only is True
 
 
-def test_addon_configuration_exposes_explicit_write_gate() -> None:
+def test_live_addon_enables_writes_without_a_user_facing_test_switch() -> None:
     config = (ROOT / "config.yaml").read_text(encoding="utf-8")
     run_script = (ROOT / "run.sh").read_text(encoding="utf-8")
 
-    assert "write_enabled: true" in config
-    assert "write_enabled: bool" in config
-    assert "RPTM_WRITE_ENABLED" in run_script
+    assert "write_enabled:" not in config
+    assert 'export RPTM_WRITE_ENABLED="true"' in run_script
 
 
 def test_spoolman_client_scopes_writes_to_master_data_spool_create_and_reviewed_patch() -> None:

@@ -8,9 +8,9 @@
 <meta content="{{ api_base }}" name="rptm-api-base"/>
 <meta content="{{ static_base }}" name="rptm-static-base"/>
 <title>{{ app_name }}</title>
-<link href="{{ static_base }}/css/app.css?v=1.0.0" rel="stylesheet"/>
-<script id="rptm-i18n-catalog" type="application/json">{{ i18n_catalog | tojson }}</script><script id="rptm-i18n-meta" type="application/json">{{ i18n_meta | tojson }}</script><script defer="True" src="{{ static_base }}/js/i18n.js?v=1.0.0"></script><script defer="" src="{{ static_base }}/js/app.js?v=1.0.0"></script>
-<script defer="" src="{{ static_base }}/js/capture.js?v=1.0.0"></script>
+<link href="{{ static_base }}/css/app.css?v=1.0.0-r4" rel="stylesheet"/>
+<script id="rptm-i18n-catalog" type="application/json">{{ i18n_catalog | tojson }}</script><script id="rptm-i18n-meta" type="application/json">{{ i18n_meta | tojson }}</script><script defer="True" src="{{ static_base }}/js/i18n.js?v=1.0.0-r4"></script><script defer="" src="{{ static_base }}/js/app.js?v=1.0.0-r4"></script>
+<script defer="" src="{{ static_base }}/js/capture.js?v=1.0.0-r4"></script>
 </head>
 <body>
 <header class="app-header">
@@ -22,7 +22,7 @@
 <small>v{{ version }}</small>
 </span>
 </a>
-<div class="header-actions"><div class="language-switch"><button class="language-switch-button" id="language-switch-button" type="button" aria-label="Sprache wählen" aria-haspopup="menu" aria-expanded="false"><img alt="" src="{{ static_base }}/assets/flags/de.svg"><span data-language-label>Deutsch</span><svg aria-hidden="true" viewBox="0 0 12 8"><path d="M1 1.5 6 6.5 11 1.5"/></svg></button><div class="language-switch-menu" id="language-switch-menu" role="menu" hidden><button type="button" data-language="de" role="menuitem"><img alt="" src="{{ static_base }}/assets/flags/de.svg"><span>Deutsch</span></button><button type="button" data-language="en" role="menuitem"><img alt="" src="{{ static_base }}/assets/flags/en.svg"><span>English</span></button></div></div>
+<div class="header-actions"><div class="language-switch"><button class="language-switch-button" id="language-switch-button" type="button" aria-label="Sprache wählen" data-i18n-aria-label="template.language_aria" aria-haspopup="menu" aria-expanded="false"><img alt="" src="{{ static_base }}/assets/flags/de.svg"><span data-language-label>Deutsch</span><svg aria-hidden="true" viewBox="0 0 12 8"><path d="M1 1.5 6 6.5 11 1.5"/></svg></button><div class="language-switch-menu" id="language-switch-menu" role="menu" hidden><button type="button" data-language="de" role="menuitem"><img alt="" src="{{ static_base }}/assets/flags/de.svg"><span>Deutsch</span></button><button type="button" data-language="en" role="menuitem"><img alt="" src="{{ static_base }}/assets/flags/en.svg"><span>English</span></button></div></div>
 <div class="status-pill" id="global-status">
 <span class="status-dot"></span>
 <span data-i18n="template.prufe_verbindung">Prüfe Verbindung …</span>
@@ -47,31 +47,31 @@
 <section aria-label="Bestandskennzahlen" class="dashboard-kpis" data-i18n-aria-label="template.bestandskennzahlen">
 <article class="dashboard-kpi violet">
 <div><span class="kpi-label" data-i18n="template.gesamt">Gesamt</span><strong class="kpi-value" id="metric-total">–</strong><small data-i18n="template.spulen">Spulen</small></div>
-<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/total.png?v=1.0.0"/></span>
+<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/total.png?v=1.0.0-r4"/></span>
 </article>
 <article class="dashboard-kpi cyan">
 <div><span class="kpi-label" data-i18n="template.verfugbar">Verfügbar</span><strong class="kpi-value" id="metric-available">–</strong><small data-i18n="template.normale_spulen_mit_material">normale Spulen mit Material</small></div>
-<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/available.png?v=1.0.0"/></span>
+<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/available.png?v=1.0.0-r4"/></span>
 </article>
 <article class="dashboard-kpi yellow">
 <div><span class="kpi-label" data-i18n="template.refills">Refills</span><strong class="kpi-value" id="metric-refills">–</strong><small data-i18n="template.als_refill_markiert">als Refill markiert</small></div>
-<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/refills.png?v=1.0.0"/></span>
+<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/refills.png?v=1.0.0-r4"/></span>
 </article>
 <article class="dashboard-kpi salmon">
 <div><span class="kpi-label" data-i18n="template.kritisch">Kritisch</span><strong class="kpi-value" id="metric-critical">–</strong><small>1–9 %</small></div>
-<span class="kpi-art-shell status-art"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/critical.png?v=1.0.0"/><span aria-hidden="true" class="kpi-status-mark">!</span></span>
+<span class="kpi-art-shell status-art"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/critical.png?v=1.0.0-r4"/><span aria-hidden="true" class="kpi-status-mark">!</span></span>
 </article>
 <article class="dashboard-kpi pink">
 <div><span class="kpi-label" data-i18n="template.niedrig">Niedrig</span><strong class="kpi-value" id="metric-low">–</strong><small>10–24 %</small></div>
-<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/low.png?v=1.0.0"/></span>
+<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/low.png?v=1.0.0-r4"/></span>
 </article>
 <article class="dashboard-kpi red">
 <div><span class="kpi-label" data-i18n="template.leer">Leer</span><strong class="kpi-value" id="metric-empty">–</strong><small>0 %</small></div>
-<span class="kpi-art-shell status-art"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/empty.png?v=1.0.0"/><span aria-hidden="true" class="kpi-status-mark">0</span></span>
+<span class="kpi-art-shell status-art"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/empty.png?v=1.0.0-r4"/><span aria-hidden="true" class="kpi-status-mark">0</span></span>
 </article>
 <article class="dashboard-kpi orange">
 <div><span class="kpi-label" data-i18n="template.gesamtgewicht">Gesamtgewicht</span><strong class="kpi-value" id="metric-weight">–</strong><small data-i18n="template.kg_restbestand">kg Restbestand</small></div>
-<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/assets/kpi-weight.svg?v=1.0.0"/></span>
+<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/assets/kpi-weight.svg?v=1.0.0-r4"/></span>
 </article>
 </section>
 <div class="dashboard-layout">
@@ -119,14 +119,13 @@
 </section>
 <section class="app-page" data-page-panel="neu-erfassen" hidden="">
 <div class="page-head capture-page-head">
-<div><span class="eyebrow" data-i18n="template.kontrollierte_erfassung">Kontrollierte Erfassung</span><h1 data-i18n="template.neu_erfassen">Neu erfassen</h1><p data-i18n="capture.new_capture_intro">Eine neue Produktlinie mit mehreren Farben und unterschiedlichen physischen Einheiten erfassen: Originalspulen, Refills auf Trägern, ungeöffnete Refills oder umgespulte Rollen.</p></div>
-<span class="preview-safety-badge" data-i18n="template.vorschau_vor_jedem_schreiben">Vorschau vor jedem Schreiben</span>
+<div><span class="eyebrow" data-i18n="template.kontrollierte_erfassung">Filament erfassen</span><h1 data-i18n="template.neu_erfassen">Neu erfassen</h1><p data-i18n="capture.new_capture_intro">Eine neue Produktlinie mit mehreren Farben und unterschiedlichen physischen Einheiten erfassen: Originalspulen, Refills auf Trägern, ungeöffnete Refills oder umgespulte Rollen.</p></div>
+
 </div>
 <section class="capture-shell" id="new-capture-wizard">
 <div aria-label="Erfassungsschritte" class="capture-stepper" data-i18n-aria-label="template.erfassungsschritte">
 <button class="capture-step active" data-capture-step-button="1" type="button"><span>1</span><strong data-i18n="template.produktlinie">Produktlinie</strong><small data-i18n="template.stammdaten">Stammdaten</small></button>
 <button class="capture-step" data-capture-step-button="2" type="button"><span>2</span><strong data-i18n="template.farben_einheiten">Farben &amp; Einheiten</strong><small data-i18n="template.spulen_oder_refills">Spulen oder Refills</small></button>
-<button class="capture-step" data-capture-step-button="3" type="button"><span>3</span><strong data-i18n="template.prufen">Prüfen</strong><small data-i18n="template.api_vorschau">API-Vorschau</small></button>
 </div>
 <form id="new-capture-form" novalidate="">
 <section class="capture-panel" data-capture-step-panel="1">
@@ -135,7 +134,7 @@
 <label><span data-i18n="template.vorhandener_hersteller">Vorhandener Hersteller</span><select id="capture-vendor-select" name="vendor_id" required></select></label>
 <label><span data-i18n="template.herstellername">Herstellername</span><input data-i18n-placeholder="template.z_b_polymaker" id="capture-vendor-name" name="vendor_name" placeholder="z. B. Polymaker" required=""/></label>
 <label class="span-2"><span data-i18n="template.produktlinie">Produktlinie</span><input data-i18n-placeholder="template.z_b_polyterra_pla" name="product_line" placeholder="z. B. PolyTerra PLA" required=""/></label>
-<label><span data-i18n="template.material">Material</span><select id="capture-material" name="material" required></select></label><label hidden id="capture-material-custom-wrap"><span data-i18n="capture.custom_material_label">Eigenes Material</span><input id="capture-material-custom" name="material_custom" placeholder="z. B. PCTG"></label>
+<label><span data-i18n="template.material">Material</span><select id="capture-material" name="material" required></select></label><label hidden id="capture-material-custom-wrap"><span data-i18n="capture.custom_material_label">Eigenes Material</span><input id="capture-material-custom" name="material_custom" placeholder="z. B. PCTG" data-i18n-placeholder="capture.custom_material_placeholder"></label>
 <fieldset class="span-2 additive-fieldset"><legend data-i18n="capture.technical_additives">Technische Zusätze</legend><p data-i18n="capture.technical_additives_help">Mehrfachauswahl möglich. Produktbezeichnungen wie „Rapid“ oder „Pro“ bleiben in der Produktlinie; eigene technische Angaben können frei ergänzt werden.</p><div class="additive-options" id="capture-additive-options"></div><label><span data-i18n="capture.custom_additives">Weitere Zusätze (Komma getrennt)</span><input data-i18n-placeholder="capture.custom_additives_placeholder" id="capture-additives-custom" name="material_additives_custom" placeholder="z. B. High Temperature Pro"></label></fieldset>
 <label><span data-i18n="template.oberflache">Oberfläche</span><select id="capture-finish" name="finish" required></select></label>
 <label><span data-i18n="template.dichte_g_cm3">Dichte g/cm³</span><input max="10" min="0.01" name="density" required="" step="0.01" type="number" value="1.24"/></label>
@@ -149,12 +148,7 @@
 <header class="capture-panel-head"><div><span class="eyebrow" data-i18n="template.schritt_2">Schritt 2</span><h2 data-i18n="template.farben_einheiten">Farben &amp; Einheiten</h2><p data-i18n="capture.physical_state_help">Jede Zeile beschreibt den aktuellen physischen Zustand: Originalspule, Refill auf einem Träger, ungeöffnetes Refill oder umgespulte Rolle.</p></div><button class="secondary-button" data-i18n="template.weitere_farbe" id="add-capture-unit" type="button">＋ Weitere Farbe</button></header>
 <div class="capture-unit-list" id="capture-unit-list"></div>
 <div class="capture-help card"><strong data-i18n="capture.carrier_core_logic">Träger- und Kernlogik</strong><span data-i18n="capture.carrier_core_help">Leergewicht = Trägerkörper + Kern. Die Logik ist nicht an eine Marke gebunden. Kern-/Refill-Systeme können frei angegeben werden; der aktuelle Träger wird getrennt gespeichert.</span></div>
-<div class="capture-actions"><button class="ghost-button" data-capture-back="" data-i18n="template.zuruck" type="button">← Zurück</button><button class="primary-button" data-i18n="template.vorschau_erstellen" id="build-new-preview" type="button">Vorschau erstellen →</button></div>
-</section>
-<section class="capture-panel" data-capture-step-panel="3" hidden="">
-<header class="capture-panel-head"><div><span class="eyebrow" data-i18n="template.schritt_3">Schritt 3</span><h2 data-i18n="template.prufen">Prüfen</h2><p data-i18n="template.hier_siehst_du_exakt_was_ein_spater_freigegebener_schreibmodus_an_spoolman_sende">Hier siehst du exakt, was ein später freigegebener Schreibmodus an Spoolman senden würde.</p></div><span class="preview-safety-badge" data-i18n="template.nichts_wurde_gespeichert">Nichts wurde gespeichert</span></header>
-<div class="capture-preview empty-state" data-i18n="template.noch_keine_vorschau_erstellt" id="new-capture-preview">Noch keine Vorschau erstellt.</div>
-<div class="capture-actions"><button class="ghost-button" data-capture-back="" data-i18n="template.angaben_andern" type="button">← Angaben ändern</button><button class="primary-button disabled-button" data-i18n="template.schreiben_deaktiviert" data-i18n-title="template.schreibmodus_deaktiviert_hinweis" disabled="" title="Schreibmodus ist in der App-Konfiguration deaktiviert" type="button">Schreiben deaktiviert</button></div>
+<div class="capture-actions"><button class="ghost-button" data-capture-back="" data-i18n="template.zuruck" type="button">← Zurück</button><button class="primary-button" data-i18n="capture.execute_button" id="save-new-capture" type="button">In Spoolman speichern</button></div>
 </section>
 </form>
 </section>
@@ -165,16 +159,16 @@
 <button class="primary-button" data-i18n="template.spule_hinzufugen" data-toggle-capture="add-spool-panel" type="button">＋ Spule hinzufügen</button>
 </div>
 <section class="inline-capture-panel" hidden="" id="add-spool-panel">
-<header><div><span class="eyebrow" data-i18n="template.vorschau">Vorschau</span><h2 data-i18n="capture.original_spool_add">Originalspule hinzufügen</h2><p data-i18n="capture.add_spool_product_line_help">Produktlinie wählen und danach eine vorhandene Farbe verwenden oder eine neue Farbe dieser Produktlinie anlegen.</p></div><button aria-label="Schließen" class="icon-button" data-close-capture="add-spool-panel" data-i18n-aria-label="template.schlieen" type="button">×</button></header>
+<header><div><span class="eyebrow" data-i18n="capture.add_spool_eyebrow">Spule erfassen</span><h2 data-i18n="capture.original_spool_add">Originalspule hinzufügen</h2><p data-i18n="capture.add_spool_product_line_help">Produktlinie wählen und danach eine vorhandene Farbe verwenden oder eine neue Farbe dieser Produktlinie anlegen.</p></div><button aria-label="Schließen" data-i18n-aria-label="template.schliessen" class="icon-button" data-close-capture="add-spool-panel" data-i18n-aria-label="template.schlieen" type="button">×</button></header>
 <form class="existing-capture-form" id="add-spool-form">
 <label class="span-2 filament-picker"><span data-i18n="capture.product_line">Produktlinie</span><input autocomplete="off" id="add-spool-product-line-search" data-i18n-placeholder="capture.search_product_line" placeholder="Produktlinie suchen …" type="search"/><select id="add-spool-product-line" name="product_line_key" required></select><small id="add-spool-product-line-count"></small><button class="inline-link-button" data-add-spool-new-product-line data-i18n="capture.product_line_missing_create" type="button">Produktlinie nicht vorhanden? Neu erfassen →</button></label>
 <label class="span-2"><span data-i18n="capture.color">Farbe</span><select id="add-spool-color" name="filament_id" required></select><small id="add-spool-color-hint" data-i18n="capture.color_after_line_hint">Nach Auswahl der Produktlinie werden vorhandene Farben angezeigt.</small></label>
 <div class="span-2 add-color-capture" data-add-spool-new-colors hidden><header><div><strong data-i18n="capture.new_colors_of_product_line">Neue Farbe(n) dieser Produktlinie</strong><p data-i18n="capture.new_colors_inherit_help">Technische Daten werden von der gewählten Produktlinie übernommen. Artikelnummern und externe IDs werden nicht kopiert.</p></div><button class="secondary-button" data-add-another-color data-i18n="capture.add_another_color" type="button">＋ Weitere Farbe</button></header><div class="add-color-list" id="add-spool-new-color-list"></div></div>
 <label data-add-spool-existing-only><span data-i18n="template.anzahl">Anzahl</span><input max="50" min="1" name="quantity" required="" type="number" value="1"/></label>
-<label data-add-spool-existing-only><span data-i18n="capture.price_per_spool_optional">Preis je Spule optional</span><input min="0" name="price" placeholder="0,00" step="0.01" type="number"/><small data-add-spool-price-total></small></label>
+<label data-add-spool-existing-only><span data-i18n="capture.price_per_spool_optional">Preis je Spule optional</span><input min="0" name="price" placeholder="0,00" data-i18n-placeholder="capture.price_placeholder" step="0.01" type="number"/><small data-add-spool-price-total></small></label>
 <label data-location-field><span data-i18n="template.lagerort">Lagerort</span><select id="add-spool-location" name="location" required></select><input data-custom-location hidden maxlength="64" data-i18n-placeholder="capture.new_location_placeholder" placeholder="Neuen Lagerort eingeben"></label>
 <label><span data-i18n="template.spulentrager">Spulenträger</span><select id="add-spool-carrier" name="carrier_type" required></select></label>
-<label data-add-spool-custom-carrier hidden><span data-i18n="capture.custom_carrier_name">Neuer Trägername</span><input name="custom_carrier_name" maxlength="128" placeholder="z. B. Creality Pappe"></label>
+<label data-add-spool-custom-carrier hidden><span data-i18n="capture.custom_carrier_name">Neuer Trägername</span><input name="custom_carrier_name" maxlength="128" placeholder="z. B. Creality Pappe" data-i18n-placeholder="capture.custom_carrier_placeholder"></label>
 <label data-add-spool-custom-carrier hidden><span data-i18n="capture.carrier_empty_weight_inclusive">Leergewicht inkl. Kern g</span><input min="0.1" max="5000" name="carrier_empty_weight" step="0.1" type="number"></label>
 <label><span data-i18n="template.pappkern_zusatzgewicht_g">Kern / Zusatzgewicht g</span><input id="add-spool-core" min="0" name="core_weight" step="1" type="number" value="0"/></label>
 <label><span data-i18n="settings.spool_weight_source">Leergewicht-Quelle</span><select id="add-spool-weight-source" name="spool_weight_source" required><option value="measured" data-i18n="common.measured">Gemessen</option><option value="estimated" data-i18n="common.estimated">Geschätzt</option></select></label>
@@ -182,9 +176,8 @@
 <div class="span-2 partial-weight-grid" data-existing-partial-fields="add-spool" hidden><label><span data-i18n="capture.current_weight_mode">Aktuellen Bestand eingeben als</span><select name="current_weight_mode"><option value="filament" data-i18n="capture.filament_remaining">Filamentrest netto</option><option value="gross" data-i18n="capture.gross_weight">Gemessenes Gesamtgewicht</option></select></label><label><span data-i18n="capture.current_weight_value">Aktuelles Gewicht g</span><input min="0" max="20000" step="0.1" name="current_weight" type="number"></label></div>
 <label><span data-i18n="capture.lot_number">Chargennummer</span><input maxlength="64" name="lot_nr"></label>
 <div class="span-2 carrier-weight-summary" data-i18n="template.leergewicht_wird_aus_trager_und_kern_berechnet" id="add-spool-weight-summary">Leergewicht wird aus Träger und Kern berechnet.</div>
-<div class="span-2 capture-actions"><span></span><button class="primary-button" data-i18n="template.schreibvorschau_erstellen" type="submit">Schreibvorschau erstellen</button></div>
+<div class="span-2 capture-actions"><span></span><button class="primary-button" data-i18n="capture.execute_button" type="submit">In Spoolman speichern</button></div>
 </form>
-<div class="capture-preview compact-preview" hidden="" id="add-spool-preview"></div>
 </section>
 <section class="dashboard-panel full-panel" id="all-spool-panel">
 <header class="dashboard-panel-head"><h2 data-i18n="template.alle_spulen">Alle Spulen</h2><div class="view-toggle"><button data-i18n="template.karten" data-view="cards" data-view-button="spools" type="button">▦ Karten</button><button data-i18n="template.liste" data-view="list" data-view-button="spools" type="button">☷ Liste</button></div></header>
@@ -199,7 +192,7 @@
 <button class="primary-button" data-i18n="template.refill_hinzufugen" data-toggle-capture="add-refill-panel" type="button">＋ Refill hinzufügen</button>
 </div>
 <section class="inline-capture-panel" hidden="" id="add-refill-panel">
-<header><div><span class="eyebrow" data-i18n="template.vorschau">Vorschau</span><h2 data-i18n="capture.refill_add_title">Refill oder umgespulte Rolle hinzufügen</h2><p data-i18n="capture.refill_add_help">Vorhandene Produktlinie wählen und eine bestehende oder neue Farbe verwenden. Der aktuelle Zustand und der tatsächlich verwendete Träger werden getrennt gespeichert.</p></div><button aria-label="Schließen" class="icon-button" data-close-capture="add-refill-panel" data-i18n-aria-label="template.schlieen" type="button">×</button></header>
+<header><div><span class="eyebrow" data-i18n="capture.add_refill_eyebrow">Refill erfassen</span><h2 data-i18n="capture.refill_add_title">Refill oder umgespulte Rolle hinzufügen</h2><p data-i18n="capture.refill_add_help">Vorhandene Produktlinie wählen und eine bestehende oder neue Farbe verwenden. Der aktuelle Zustand und der tatsächlich verwendete Träger werden getrennt gespeichert.</p></div><button aria-label="Schließen" data-i18n-aria-label="template.schliessen" class="icon-button" data-close-capture="add-refill-panel" data-i18n-aria-label="template.schlieen" type="button">×</button></header>
 <form class="existing-capture-form" id="add-refill-form">
 <label class="span-2 filament-picker"><span data-i18n="capture.product_line">Produktlinie</span><input autocomplete="off" id="add-refill-product-line-search" data-i18n-placeholder="capture.search_product_line" placeholder="Produktlinie suchen …" type="search"/><select id="add-refill-product-line" name="product_line_key" required></select><small id="add-refill-product-line-count"></small><button class="inline-link-button" data-add-refill-new-product-line data-i18n="capture.product_line_missing_create" type="button">Produktlinie nicht vorhanden? Neu erfassen →</button></label>
 <label class="span-2"><span data-i18n="capture.color">Farbe</span><select id="add-refill-color" name="filament_id" required></select><small id="add-refill-color-hint" data-i18n="capture.color_after_line_hint">Nach Auswahl der Produktlinie werden vorhandene Farben angezeigt.</small></label>
@@ -208,22 +201,20 @@
 <label data-location-field><span data-i18n="template.lagerort">Lagerort</span><select id="add-refill-location" name="location" required></select><input data-custom-location hidden maxlength="64" data-i18n-placeholder="capture.new_location_placeholder" placeholder="Neuen Lagerort eingeben"></label>
 <label><span data-i18n="capture.form">Form</span><select id="add-refill-kind" name="kind" required><option data-i18n="capture.unopened_refill" value="refill_unopened">Ungeöffnetes Refill</option><option data-i18n="capture.refill_on_carrier" value="refill_mounted">Refill auf Träger</option><option data-i18n="capture.respooled_roll" value="respooled">Umgespulte Rolle</option></select></label>
 <label data-refill-carrier-wrap hidden><span data-i18n="capture.current_carrier">Aktueller Spulenträger</span><select id="add-refill-carrier" name="carrier_type"></select></label>
-<label data-add-refill-custom-carrier hidden><span data-i18n="capture.custom_carrier_name">Neuer Trägername</span><input name="custom_carrier_name" maxlength="128" placeholder="z. B. Creality Pappe"></label>
+<label data-add-refill-custom-carrier hidden><span data-i18n="capture.custom_carrier_name">Neuer Trägername</span><input name="custom_carrier_name" maxlength="128" placeholder="z. B. Creality Pappe" data-i18n-placeholder="capture.custom_carrier_placeholder"></label>
 <label data-add-refill-custom-carrier hidden><span data-i18n="capture.carrier_empty_weight_inclusive">Leergewicht inkl. Kern g</span><input min="0.1" max="5000" name="carrier_empty_weight" step="0.1" type="number"></label>
 <label><span data-i18n="capture.core_weight_additional">Kerngewicht / Zusatzgewicht g</span><input id="add-refill-core" min="0" name="core_weight" step="1" type="number" value="26"></label>
 <label><span data-i18n="settings.spool_weight_source">Leergewicht-Quelle</span><select id="add-refill-weight-source" name="spool_weight_source" required><option value="measured" data-i18n="common.measured">Gemessen</option><option value="estimated" data-i18n="common.estimated">Geschätzt</option></select></label>
 <label class="checkbox-setting span-2" data-add-refill-existing-only><input name="partial_spool" type="checkbox" data-existing-partial-toggle="add-refill"><span data-i18n="capture.partial_spool">Rolle ist bereits angebrochen</span></label>
 <div class="span-2 partial-weight-grid" data-existing-partial-fields="add-refill" hidden><label><span data-i18n="capture.current_weight_mode">Aktuellen Bestand eingeben als</span><select name="current_weight_mode"><option value="filament" data-i18n="capture.filament_remaining">Filamentrest netto</option><option value="gross" data-i18n="capture.gross_weight">Gemessenes Gesamtgewicht</option></select></label><label><span data-i18n="capture.current_weight_value">Aktuelles Gewicht g</span><input min="0" max="20000" step="0.1" name="current_weight" type="number"></label></div><details class="span-2 capture-extra-details compact-details"><summary data-i18n="capture.compatibility_optional">Kompatibilität optional</summary><div class="form-grid capture-form-grid"><label class="span-2"><span data-i18n="capture.core_refill_system_optional">Kern-/Refill-System optional</span><input data-i18n-placeholder="capture.core_refill_system_placeholder" maxlength="128" name="core_system" placeholder="z. B. Bambu-kompatibel"><small data-i18n="capture.core_refill_system_help">Nur eintragen, wenn die Kompatibilität später wichtig ist oder sicher bekannt ist.</small></label></div></details>
-<label data-add-refill-existing-only><span data-i18n="template.preis_optional">Preis optional</span><input min="0" name="price" placeholder="0,00" step="0.01" type="number"/></label>
+<label data-add-refill-existing-only><span data-i18n="template.preis_optional">Preis optional</span><input min="0" name="price" placeholder="0,00" data-i18n-placeholder="capture.price_placeholder" step="0.01" type="number"/></label>
 <label><span data-i18n="capture.lot_number">Chargennummer</span><input maxlength="64" name="lot_nr"></label>
-<div class="span-2 capture-actions"><span></span><button class="primary-button" data-i18n="template.schreibvorschau_erstellen" type="submit">Schreibvorschau erstellen</button></div>
+<div class="span-2 capture-actions"><span></span><button class="primary-button" data-i18n="capture.execute_button" type="submit">In Spoolman speichern</button></div>
 </form>
-<div class="capture-preview compact-preview" hidden="" id="add-refill-preview"></div>
 </section>
 <section class="refill-summary-strip">
-<div><span>Refills &amp; umgespult</span><strong id="refill-page-count">–</strong></div>
-<div><span>Kerngewicht</span><strong>individuell</strong></div>
-<div><span data-i18n="template.schreibmodus">Schreibmodus</span><strong class="fill-critical" id="refill-write-mode">–</strong></div>
+<div><span data-i18n="template.refills_umgespult">Refills &amp; umgespult</span><strong id="refill-page-count">–</strong></div>
+<div><span data-i18n="template.kerngewicht">Kerngewicht</span><strong data-i18n="template.individuell">individuell</strong></div>
 </section>
 <section class="dashboard-panel full-panel" id="refill-stock-panel">
 <header class="dashboard-panel-head"><h2 data-i18n="capture.refills_respooled_title">Refills &amp; umgespulte Rollen</h2><div class="view-toggle"><button data-i18n="template.karten" data-view="cards" data-view-button="refills" type="button">▦ Karten</button><button data-i18n="template.liste" data-view="list" data-view-button="refills" type="button">☷ Liste</button></div></header>
@@ -234,32 +225,32 @@
 </section>
 <section class="app-page" data-page-panel="drucker-ams" hidden="">
 <div class="page-head printer-page-head">
-<div><span class="eyebrow">SpoolmanSync</span><h1>Spoolman Sync</h1><p>Reale AMS-Zuweisungen und virtuelle Lagerorte getrennt, aber auf derselben Spoolman-Datenbasis.</p></div>
+<div><span class="eyebrow">SpoolmanSync</span><h1 data-i18n="template.spoolman_sync_title">Spoolman Sync</h1><p data-i18n="template.spoolman_sync_intro">Reale AMS-Zuweisungen und virtuelle Lagerorte getrennt, aber auf derselben Spoolman-Datenbasis.</p></div>
 <a aria-disabled="true" class="secondary-button disabled" data-i18n="template.spoolmansync_offnen" href="#" id="open-spoolmansync">SpoolmanSync öffnen ↗</a>
 </div>
-<div aria-label="Spoolman-Sync-Ansicht" class="printer-view-tabs">
-<button class="printer-view-tab active" data-printer-view="dashboard" type="button">AMS-Dashboard</button>
-<button class="printer-view-tab" data-printer-view="virtual" type="button">Virtuelle Orte</button>
-<button class="printer-view-tab" data-printer-view="logs" id="open-spoolmansync-logs" type="button">Logs</button>
+<div aria-label="Spoolman-Sync-Ansicht" data-i18n-aria-label="template.sync_view_aria" class="printer-view-tabs">
+<button class="printer-view-tab active" data-printer-view="dashboard" type="button" data-i18n="template.ams_dashboard">AMS-Dashboard</button>
+<button class="printer-view-tab" data-printer-view="virtual" type="button" data-i18n="template.virtuelle_orte">Virtuelle Orte</button>
+<button class="printer-view-tab" data-printer-view="logs" id="open-spoolmansync-logs" type="button" data-i18n="template.logs">Logs</button>
 </div>
 <div id="printer-dashboard-panel">
-<section class="ams-overview card"><div><h2>AMS-Dashboard</h2><p>Reale Drucker, AMS-Einheiten und externe Spulen. Leere, von SpoolmanSync erkannte Slots bleiben sichtbar.</p></div><div class="printer-overview-actions"><span class="badge cyan" id="printer-overview-count">–</span><button class="secondary-button compact-button" id="toggle-all-printers" type="button">Alle zuklappen</button><button class="secondary-button compact-button" id="toggle-printer-edit-mode" type="button">Dashboard bearbeiten</button></div></section>
+<section class="ams-overview card"><div><h2 data-i18n="template.ams_dashboard">AMS-Dashboard</h2><p data-i18n="template.ams_dashboard_help">Reale Drucker, AMS-Einheiten und externe Spulen. Leere, von SpoolmanSync erkannte Slots bleiben sichtbar.</p></div><div class="printer-overview-actions"><span class="badge cyan" id="printer-overview-count">–</span><button class="secondary-button compact-button" id="toggle-all-printers" type="button" data-i18n="template.alle_zuklappen">Alle zuklappen</button><button class="secondary-button compact-button" id="toggle-printer-edit-mode" type="button" data-i18n="template.dashboard_bearbeiten">Dashboard bearbeiten</button></div></section>
 <div class="printer-dashboard" id="printer-grid"></div>
 </div>
 <div id="virtual-printer-panel" hidden>
-<section class="ams-overview card"><div><h2>Virtuelle Orte</h2><p>Trockner, Schränke und Lagerreihen aus SpoolmanSync. Die Slotzahl wird dynamisch dargestellt und leere Orte verschwinden nicht.</p></div><div class="printer-overview-actions"><span class="badge cyan" id="virtual-printer-overview-count">–</span></div></section>
+<section class="ams-overview card"><div><h2 data-i18n="template.virtuelle_orte">Virtuelle Orte</h2><p data-i18n="template.virtuelle_orte_help">Trockner, Schränke und Lagerreihen aus SpoolmanSync. Die Slotzahl wird dynamisch dargestellt und leere Orte verschwinden nicht.</p></div><div class="printer-overview-actions"><span class="badge cyan" id="virtual-printer-overview-count">–</span></div></section>
 <div class="printer-dashboard virtual-printer-dashboard" id="virtual-printer-grid"></div>
 </div>
 <section class="card spoolmansync-log-panel" id="spoolmansync-log-panel" hidden>
-<div class="settings-section-head"><div><h2>SpoolmanSync-Logs</h2><p class="muted">Unveränderte Nur-Lese-Ansicht. Jede Logzeile wird angezeigt, auch Wiederholungen oder wenig hilfreiche Meldungen.</p></div><div class="capture-actions compact-actions"><button class="secondary-button" id="refresh-spoolmansync-logs" type="button">Neu laden</button><button class="secondary-button" id="print-spoolmansync-logs" type="button">Drucken</button></div></div>
-<div class="log-output" id="spoolmansync-log-output">Logs werden geladen …</div>
+<div class="settings-section-head"><div><h2 data-i18n="template.spoolmansync_logs">SpoolmanSync-Logs</h2><p class="muted" data-i18n="template.spoolmansync_logs_help">Unveränderte Nur-Lese-Ansicht. Jede Logzeile wird angezeigt, auch Wiederholungen oder wenig hilfreiche Meldungen.</p></div><div class="capture-actions compact-actions"><button class="secondary-button" id="refresh-spoolmansync-logs" type="button" data-i18n="template.neu_laden">Neu laden</button><button class="secondary-button" id="print-spoolmansync-logs" type="button" data-i18n="template.drucken">Drucken</button></div></div>
+<div class="log-output" id="spoolmansync-log-output" data-i18n="template.logs_werden_geladen">Logs werden geladen …</div>
 </section>
 </section>
 <section class="app-page" data-page-panel="lagerorte" hidden="">
 <div class="page-head"><div><span class="eyebrow" data-i18n="template.spoolman">Spoolman</span><h1 data-i18n="template.lagerorte">Lagerorte</h1><p data-i18n="template.native_lagerorte_und_deren_aktuelle_belegung">Native Lagerorte und deren aktuelle Belegung.</p></div><button class="primary-button" id="toggle-location-create" type="button" data-i18n="location.add">+ Lagerort hinzufügen</button></div>
 <section class="card location-create-card" id="location-create-card" hidden>
-<div class="settings-section-head"><div><h2 data-i18n="location.add_title">Neuen Lagerort anlegen</h2><p class="muted" data-i18n="location.add_help">Der Lagerort wird nach Vorschau und Bestätigung in Spoolman ergänzt.</p></div><button class="dialog-close inline-close" id="close-location-create" type="button" aria-label="Schließen">×</button></div>
-<div class="location-create-form"><label><span data-i18n="location.name">Name</span><input id="new-location-name" maxlength="64" placeholder="z. B. Fila-Schrank2-R1"></label><button class="primary-button" id="preview-location-create" type="button" data-i18n="location.preview_create">Anlage prüfen</button></div>
+<div class="settings-section-head"><div><h2 data-i18n="location.add_title">Neuen Lagerort anlegen</h2><p class="muted" data-i18n="location.add_help">Der Lagerort wird nach Vorschau und Bestätigung in Spoolman ergänzt.</p></div><button class="dialog-close inline-close" id="close-location-create" type="button" aria-label="Schließen" data-i18n-aria-label="template.schliessen">×</button></div>
+<div class="location-create-form"><label><span data-i18n="location.name">Name</span><input id="new-location-name" maxlength="64" placeholder="z. B. Fila-Schrank2-R1" data-i18n-placeholder="location.name_placeholder"></label><button class="primary-button" id="preview-location-create" type="button" data-i18n="location.preview_create">Anlage prüfen</button></div>
 <div class="capture-preview compact-preview" id="location-create-preview" hidden></div>
 </section>
 <div class="location-grid" id="location-grid"></div>
@@ -278,22 +269,22 @@
 <div class="page-head"><div><span class="eyebrow" data-i18n="template.system">System</span><h1 data-i18n="template.einstellungen">Einstellungen</h1><p data-i18n="template.offentliche_laufzeitinformationen_des_add_ons">Verbindung, Direktlinks und Laufzeitinformationen.</p></div></div>
 <div class="settings-grid">
 <section class="card settings-summary-card"><h2 data-i18n="template.spoolman">Spoolman</h2><dl class="detail-list"><div><dt data-i18n="template.status">Status</dt><dd data-i18n="template.prufe" id="setting-spoolman-status">Prüfe …</dd></div><div><dt data-i18n="template.version">Version</dt><dd id="setting-spoolman-version">–</dd></div><div><dt data-i18n="template.url">URL</dt><dd id="setting-spoolman-url">–</dd></div></dl></section>
-<section class="card settings-summary-card"><h2 data-i18n="template.helper">Helper</h2><dl class="detail-list"><div><dt data-i18n="template.version">Version</dt><dd id="setting-helper-version">–</dd></div><div><dt data-i18n="template.zugriff">Zugriff</dt><dd id="setting-access-mode">–</dd></div><div><dt data-i18n="template.schreibmodus">Schreibmodus</dt><dd class="fill-critical" id="setting-write-mode">–</dd></div></dl></section>
-<section class="card settings-summary-card"><h2 data-i18n="settings.write_safety_title">Schreiben &amp; Sicherheit</h2><p class="muted settings-card-copy" data-i18n="settings.write_safety_help">Schreibvorgänge laufen immer über Vorschau und ausdrückliche Bestätigung. Endgültiges Löschen ist nur im Spulendialog und mit zusätzlicher Bestätigung möglich.</p><dl class="detail-list"><div><dt data-i18n="settings.capture_operations">Erfassung</dt><dd id="setting-executed-operations">0</dd></div><div><dt data-i18n="settings.maintenance_operations">Spulenänderungen</dt><dd id="setting-maintenance-operations">0</dd></div><div><dt data-i18n="settings.location_operations">Lagerortänderungen</dt><dd id="setting-location-operations">0</dd></div><div><dt data-i18n="settings.assignment_operations">AMS-Zuordnungen</dt><dd id="setting-assignment-operations">0</dd></div><div><dt data-i18n="settings.location_catalog_operations">Neue Lagerorte</dt><dd id="setting-location-catalog-operations">0</dd></div></dl></section>
-<section class="card settings-qr-card span-2"><div class="settings-section-head"><div><h2>Etiketten &amp; Direktlinks</h2><p class="muted">Der Helper erzeugt QR-Codes und druckbare SVG-Etiketten aus dem stabilen Link. Den Editor öffnest du direkt an einer Spule. Für lokale QR-Codes nutzt der Helper den kompakten Direktpfad /rptm_sm-helper/s/ID.</p></div><span class="badge cyan" data-i18n="settings.stable_link">Stabiler Link</span></div><label><span>Öffentliche Helper-Adresse</span><input id="qr-base-url" type="url" maxlength="512" placeholder="http://homeassistant.local:8765"></label><div class="qr-settings-preview"><span data-i18n="settings.qr_example">Beispiel</span><code id="qr-base-url-preview">–</code></div><div class="capture-actions compact-actions"><button class="secondary-button" id="use-current-helper-url" type="button" data-i18n="settings.use_current_url">Erkannten Helper-Link übernehmen</button><button class="primary-button" id="save-qr-settings" type="button" data-i18n="settings.save_qr_url">Adresse speichern</button></div><p class="muted small-copy" data-i18n="settings.qr_production_note">Für lokale Etiketten wird die lange Home-Assistant-App-Adresse automatisch auf den direkten QR-Pfad /rptm_sm-helper/s/ID verkürzt.</p></section>
-<section class="card settings-location-card span-2"><div class="settings-section-head"><div><h2 data-i18n="location.settings_title">Drucker, AMS &amp; Lagerorte</h2><p class="muted" data-i18n="location.settings_description">Bezeichnungen und Darstellung der vorhandenen SpoolmanSync-Zuweisungen.</p></div><span class="badge" data-i18n="location.optional">Optional</span></div><div class="location-settings-grid"><label><span data-i18n="location.mode">Darstellung</span><select id="location-mode"><option value="native" data-i18n="location.mode_native">Nativen Spoolman-Lagerort verwenden</option><option value="printer_ams" data-i18n="location.mode_group">Drucker + AMS, ohne Slot</option><option value="printer_ams_slot" data-i18n="location.mode_detailed">Drucker + AMS + Slot</option><option value="custom" data-i18n="location.mode_custom">Eigene Zuordnungstabelle</option></select></label><div class="checkbox-setting-group"><label class="checkbox-setting"><input id="location-write-enabled" type="checkbox"><span data-i18n="location.write_back">Lagerorte zusätzlich über den Helper nach Spoolman schreiben</span></label><small data-i18n="location.write_back_help">Aus lassen, wenn SpoolmanSync die Lagerorte bereits synchronisiert. Aktivieren nur für die unten geprüfte eigene Zuordnung.</small></div><div class="checkbox-setting-group" data-location-write-dependent><label class="checkbox-setting"><input id="location-create-missing" type="checkbox"><span data-i18n="location.create_missing">Fehlende Ziel-Lagerorte automatisch in Spoolman ergänzen</span></label><small data-i18n="location.create_missing_help">Gilt nur beim manuellen Lagerort-Abgleich über den Helper.</small></div><div class="checkbox-setting-group"><label class="checkbox-setting"><input id="auto-manage-extra-fields" type="checkbox"><span data-i18n="settings.auto_manage_extra_fields">Benötigte Zusatzfelder und neue Auswahlwerte nach Vorschau ergänzen</span></label><small data-i18n="settings.auto_manage_extra_fields_help">Wird nur bei einer bestätigten Erfassung oder Spulenänderung verwendet.</small></div></div><div class="extra-field-status" id="extra-field-status"></div><datalist id="location-target-options"></datalist><div class="location-mapping-list" id="location-mapping-list"></div><div class="capture-actions"><button class="secondary-button" id="save-location-settings" type="button" data-i18n="location.save_settings">Einstellungen speichern</button><button class="primary-button" id="preview-location-sync" type="button" data-i18n="location.preview_sync">Spoolman-Änderungen prüfen</button></div><div class="capture-preview compact-preview" hidden id="location-sync-preview"></div></section></div>
+<section class="card settings-summary-card"><h2 data-i18n="template.helper">Helper</h2><dl class="detail-list"><div><dt data-i18n="template.version">Version</dt><dd id="setting-helper-version">–</dd></div><div><dt data-i18n="template.zugriff">Zugriff</dt><dd id="setting-access-mode">–</dd></div></dl></section>
+
+<section class="card settings-qr-card span-2"><div class="settings-section-head"><div><h2 data-i18n="settings.labels_links_title">Etiketten &amp; Direktlinks</h2><p class="muted" data-i18n="settings.labels_links_help">Der Helper erzeugt QR-Codes und druckbare SVG-Etiketten aus dem stabilen Link. Den Editor öffnest du direkt an einer Spule. Für lokale QR-Codes nutzt der Helper den kompakten Direktpfad /rptm_sm-helper/s/ID.</p></div><span class="badge cyan" data-i18n="settings.stable_link">Stabiler Link</span></div><label><span data-i18n="settings.public_helper_address">Öffentliche Helper-Adresse</span><input id="qr-base-url" type="url" maxlength="512" placeholder="http://homeassistant.local:8765"></label><div class="qr-settings-preview"><span data-i18n="settings.qr_example">Beispiel</span><code id="qr-base-url-preview">–</code></div><div class="capture-actions compact-actions"><button class="secondary-button" id="use-current-helper-url" type="button" data-i18n="settings.use_current_url">Erkannten Helper-Link übernehmen</button><button class="primary-button" id="save-qr-settings" type="button" data-i18n="settings.save_qr_url">Adresse speichern</button></div><p class="muted small-copy" data-i18n="settings.qr_production_note">Für lokale Etiketten wird die lange Home-Assistant-App-Adresse automatisch auf den direkten QR-Pfad /rptm_sm-helper/s/ID verkürzt.</p></section>
+<section class="card settings-location-card span-2"><div class="settings-section-head"><div><h2 data-i18n="location.settings_title">Drucker, AMS &amp; Lagerorte</h2><p class="muted" data-i18n="location.settings_description">Bezeichnungen und Darstellung der vorhandenen SpoolmanSync-Zuweisungen.</p></div><span class="badge" data-i18n="location.optional">Optional</span></div><div class="location-settings-grid"><label class="location-mode-setting"><span data-i18n="location.mode">Darstellung</span><select id="location-mode"><option value="native" data-i18n="location.mode_native">Nativen Spoolman-Lagerort verwenden</option><option value="printer_ams" data-i18n="location.mode_group">Drucker + AMS, ohne Slot</option><option value="printer_ams_slot" data-i18n="location.mode_detailed">Drucker + AMS + Slot</option><option value="custom" data-i18n="location.mode_custom">Eigene Zuordnungstabelle</option></select></label><div class="location-sync-settings"><div class="checkbox-setting-group"><label class="checkbox-setting"><input id="location-write-enabled" type="checkbox"><span data-i18n="location.write_back">Lagerorte zusätzlich über den Helper nach Spoolman schreiben</span></label><small data-i18n="location.write_back_help">Aus lassen, wenn SpoolmanSync die Lagerorte bereits synchronisiert. Aktivieren nur für die unten geprüfte eigene Zuordnung.</small></div><div class="checkbox-setting-group" data-location-write-dependent><label class="checkbox-setting"><input id="location-create-missing" type="checkbox"><span data-i18n="location.create_missing">Fehlende Ziel-Lagerorte automatisch in Spoolman ergänzen</span></label><small data-i18n="location.create_missing_help">Gilt nur beim manuellen Lagerort-Abgleich über den Helper.</small></div></div></div><div class="extra-field-status" id="extra-field-status"></div><datalist id="location-target-options"></datalist><div class="location-mapping-list" id="location-mapping-list"></div><div class="capture-actions"><button class="secondary-button" id="save-location-settings" type="button" data-i18n="location.save_settings">Einstellungen speichern</button><button class="primary-button" id="preview-location-sync" type="button" data-i18n="location.preview_sync">Spoolman-Änderungen prüfen</button></div><div class="capture-preview compact-preview" hidden id="location-sync-preview"></div></section></div>
 </section>
 </main>
 <dialog class="spool-detail-dialog" id="spool-detail-dialog">
-<button aria-label="Schließen" class="dialog-close" data-close-spool-dialog="" data-i18n-aria-label="template.schlieen" type="button">×</button>
+<button aria-label="Schließen" data-i18n-aria-label="template.schliessen" class="dialog-close" data-close-spool-dialog="" data-i18n-aria-label="template.schlieen" type="button">×</button>
 <div id="spool-detail-content"></div>
 </dialog>
 <dialog class="assignment-dialog" id="assignment-dialog">
-<button aria-label="Schließen" class="dialog-close" data-close-assignment-dialog type="button">×</button>
+<button aria-label="Schließen" data-i18n-aria-label="template.schliessen" class="dialog-close" data-close-assignment-dialog type="button">×</button>
 <div class="assignment-dialog-content" id="assignment-dialog-content"></div>
 </dialog>
 <dialog class="label-editor-dialog" id="label-editor-dialog">
-<button aria-label="Schließen" class="dialog-close" data-close-label-editor type="button">×</button>
+<button aria-label="Schließen" data-i18n-aria-label="template.schliessen" class="dialog-close" data-close-label-editor type="button">×</button>
 <div class="label-editor-content" id="label-editor-content"></div>
 </dialog>
 <div aria-live="polite" class="toast" id="toast" role="status"></div>

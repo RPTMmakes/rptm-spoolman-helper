@@ -5,7 +5,7 @@ ARG BUILD_ARCH=amd64
 
 LABEL \
   io.hass.name="RPTM Spoolman Helper" \
-  io.hass.description="Controlled Spoolman capture and scoped location updates" \
+  io.hass.description="Spoolman companion for filament, spool, refill and sync workflows" \
   io.hass.type="app" \
   io.hass.version="${BUILD_VERSION}" \
   io.hass.arch="${BUILD_ARCH}"

@@ -653,7 +653,7 @@ input:focus, select:focus { border-color: #5f70a9; box-shadow: 0 0 0 3px rgba(25
 
 @media (max-width: 1550px) {
   .dashboard-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .spool-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .spool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 1180px) {
   .dashboard-layout { grid-template-columns: 1fr; }
@@ -729,7 +729,7 @@ input:focus, select:focus { border-color: #5f70a9; box-shadow: 0 0 0 3px rgba(25
 }
 .capture-stepper {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   border-bottom: 1px solid #293252;
   background: rgba(5, 8, 19, .74);
 }
@@ -875,7 +875,7 @@ input:focus, select:focus { border-color: #5f70a9; box-shadow: 0 0 0 3px rgba(25
 .inline-capture-panel > header { margin-bottom: 15px; }
 .refill-summary-strip {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin-bottom: 14px;
 }
@@ -1059,10 +1059,13 @@ input:focus, select:focus { border-color: #5f70a9; box-shadow: 0 0 0 3px rgba(25
 .location-settings-grid {
   display: grid;
   grid-template-columns: minmax(240px, 0.8fr) minmax(320px, 1.2fr);
-  gap: 14px;
-  align-items: end;
+  gap: 18px;
+  align-items: start;
   margin-top: 18px;
 }
+.location-mode-setting { align-self: start; }
+.location-sync-settings { display: grid; gap: 12px; }
+.location-sync-settings .checkbox-setting-group { margin: 0; }
 .location-settings-grid label > span,
 .location-mapping-row > span:first-child {
   display: block;
@@ -1699,15 +1702,49 @@ input:focus, select:focus { border-color: #5f70a9; box-shadow: 0 0 0 3px rgba(25
 .spool-sync-panel { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 14px 0; padding: 14px; border: 1px solid rgba(169,112,255,.35); border-radius: 14px; background: rgba(169,112,255,.055); }
 .spool-sync-panel p { margin: 4px 0 0; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .spool-share-grid, .spool-share-qr { display: none !important; }
-.sync-log-table { width: 100%; border-collapse: collapse; table-layout: fixed; white-space: normal; }
-.sync-log-table th, .sync-log-table td { padding: 8px 10px; border-bottom: 1px solid var(--line-soft); vertical-align: top; text-align: left; }
-.sync-log-table th:first-child, .sync-log-table td:first-child { width: 165px; }
-.sync-log-table th:nth-child(2), .sync-log-table td:nth-child(2) { width: 92px; }
-.sync-log-table code { display: block; color: #d7def5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.log-level { display: inline-flex; padding: 3px 7px; border-radius: 999px; background: #151b31; color: #b8c0da; font-size: 9px; font-weight: 900; }
-.log-level.level-error, .log-level.level-critical, .log-level.level-fatal { background: rgba(255,85,125,.12); color: #ff91aa; }
-.log-level.level-warn, .log-level.level-warning { background: rgba(255,180,70,.12); color: #ffc575; }
-.log-level.level-info, .log-level.level-notice { background: rgba(25,217,255,.1); color: var(--cyan-2); }
+.sync-log-list { display: grid; gap: 7px; }
+.sync-log-entry {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-left-width: 3px;
+  border-radius: 11px;
+  background: rgba(255,255,255,.012);
+}
+.sync-log-meta { display: grid; gap: 5px; align-content: start; }
+.sync-log-event {
+  width: fit-content;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(139,149,180,.10);
+  color: #c1c9df;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.sync-log-meta time { color: var(--muted); font-size: 9px; }
+.sync-log-entry code { display: block; color: #d9def0; font-size: 11px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sync-log-entry.log-deduction { border-left-color: rgba(255, 126, 147, .72); background: rgba(255, 126, 147, .055); }
+.sync-log-entry.log-deduction .sync-log-event { background: rgba(255, 126, 147, .13); color: #ffb4c0; }
+.sync-log-entry.log-assignment { border-left-color: rgba(105, 220, 166, .72); background: rgba(105, 220, 166, .05); }
+.sync-log-entry.log-assignment .sync-log-event { background: rgba(105, 220, 166, .13); color: #a9ebc9; }
+.sync-log-entry.log-unassigned,
+.sync-log-entry.log-warning { border-left-color: rgba(255, 186, 102, .78); background: rgba(255, 186, 102, .06); }
+.sync-log-entry.log-unassigned .sync-log-event,
+.sync-log-entry.log-warning .sync-log-event { background: rgba(255, 186, 102, .14); color: #ffd09a; }
+.sync-log-entry.log-tray-change { border-left-color: rgba(75, 205, 224, .58); background: rgba(75, 205, 224, .035); }
+.sync-log-entry.log-tray-change .sync-log-event { background: rgba(75, 205, 224, .11); color: #9fe7f0; }
+.sync-log-entry.log-system { opacity: .72; border-left-color: rgba(139,149,180,.32); background: rgba(139,149,180,.018); }
+.sync-log-entry.log-error { border-left-color: rgba(255, 93, 112, .9); background: rgba(255, 93, 112, .075); }
+.sync-log-entry.log-error .sync-log-event { background: rgba(255, 93, 112, .16); color: #ffadb9; }
+@media (max-width: 700px) {
+  .sync-log-entry { grid-template-columns: 1fr; gap: 7px; }
+  .sync-log-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+}
 .log-output { white-space: normal; }
 
 @media (max-width: 720px) {
@@ -1728,8 +1765,7 @@ input:focus, select:focus { border-color: #5f70a9; box-shadow: 0 0 0 3px rgba(25
   .spool-sync-panel .secondary-button { width: 100%; }
   .spool-share-copy .dialog-actions, .spool-maintenance-panel .dialog-actions { align-items: stretch; flex-direction: column; }
   .spool-share-copy .dialog-actions > *, .spool-maintenance-panel .dialog-actions > * { width: 100%; }
-  .sync-log-table th:first-child, .sync-log-table td:first-child { width: 115px; }
-  .sync-log-table th:nth-child(2), .sync-log-table td:nth-child(2) { width: 70px; }
+  .sync-log-entry { grid-template-columns: 105px minmax(0, 1fr); gap: 10px; }
 }
 @media (max-width: 420px) {
   .detail-card-grid { grid-template-columns: 1fr; }

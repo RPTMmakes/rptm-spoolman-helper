@@ -150,7 +150,8 @@ def test_ui_contains_qr_settings_direct_links_and_deep_link_logic() -> None:
 def test_settings_copy_matches_live_write_state_and_version() -> None:
     template = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
     config = (ROOT / "config.yaml").read_text(encoding="utf-8")
-    assert "Schreiben &amp; Sicherheit" in template
+    assert "Schreiben &amp; Sicherheit" not in template
+    assert "setting-write-mode" not in template
     assert "Etiketten &amp; Direktlinks" in template
     assert "version: 1.0.0" in config
     assert "1.0.0" in template

@@ -110,7 +110,8 @@ def test_frontend_exposes_partial_spool_custom_carrier_and_direct_field_setup() 
     template = (root / "app/templates/index.html").read_text(encoding="utf-8")
     css = (root / "app/static/css/app.css").read_text(encoding="utf-8")
     assert "CUSTOM_CARRIER_VALUE" in script
-    assert "data-enable-extra-fields" in script
+    assert "executeCapturePayload" in script
+    assert "save-new-capture" in template
     assert 'current_weight_mode' in script
     assert 'data-existing-partial-toggle' in template
     assert '#FF477C' in css

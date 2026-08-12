@@ -35,12 +35,15 @@ def test_core_system_is_optional_and_collapsed() -> None:
     assert "core_refill_system_help" in template
 
 
-def test_execution_summary_distinguishes_result_types() -> None:
+def test_normal_capture_uses_one_save_action_with_backend_readback() -> None:
     js = (BASE / "app/static/js/capture.js").read_text(encoding="utf-8")
-    assert 't("capture.successful_count")' in js
-    assert 't("capture.created_count")' in js
-    assert 't("capture.updated_count")' in js
-    assert 't("capture.reused_count")' in js
+    template = (BASE / "app/templates/index.html").read_text(encoding="utf-8")
+    assert 'async function executeCapturePayload(payload)' in js
+    assert 'requestCapturePreview(payload)' in js
+    assert 'requestCaptureExecution(preview.preview_id)' in js
+    assert 'verifyCaptureWrite(result)' in js
+    assert 'id="save-new-capture"' in template
+    assert 'id="new-capture-preview"' not in template
 
 
 def test_field_operation_label_precedes_spool_patch_label() -> None:

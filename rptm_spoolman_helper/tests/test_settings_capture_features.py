@@ -49,7 +49,7 @@ def test_ams_alias_changes_grouped_location() -> None:
 def test_helper_preferences_enable_requested_automation_by_default() -> None:
     preferences = HelperPreferences()
     assert preferences.location_create_missing is True
-    assert preferences.auto_manage_extra_fields is False
+    assert preferences.auto_manage_extra_fields is True
     assert preferences.ams_aliases == {}
 
 

@@ -65,7 +65,7 @@ function catalogProductLines() {
 }
 
 function productLineLabel(line) {
-  const details = [line.material, line.material_additives, line.finish && line.finish !== "Normal" ? line.finish : ""].filter(Boolean).join(" · ");
+  const details = [line.material, line.material_additives, line.finish && line.finish !== "Normal" ? localizedFinish(line.finish) : ""].filter(Boolean).join(" · ");
   return `${line.vendor_name} · ${line.product_line}${details ? ` · ${details}` : ""}`;
 }
 
@@ -124,7 +124,7 @@ function newColorRow(values = {}) {
   row.innerHTML = `
     <div class="add-color-row-head"><strong>${captureEscape(localText("Neue Farbe", "New color"))}</strong><button class="remove-unit-button" data-remove-add-color type="button" aria-label="${captureEscape(localText("Farbe entfernen", "Remove color"))}">×</button></div>
     <div class="add-color-row-grid">
-      <label><span>${captureEscape(localText("Farbname", "Color name"))}</span><input data-add-color-field="color_name" required maxlength="64" value="${captureEscape(values.color_name || "")}" placeholder="z. B. White"></label>
+      <label><span>${captureEscape(localText("Farbname", "Color name"))}</span><input data-add-color-field="color_name" required maxlength="64" value="${captureEscape(values.color_name || "")}" placeholder="${captureEscape(localText("z. B. White", "e.g. White"))}"></label>
       <label><span>${captureEscape(localText("Farbtyp", "Color type"))}</span><select data-add-color-field="color_mode"><option value="single">${captureEscape(localText("Einfarbig", "Single color"))}</option><option value="multi">${captureEscape(localText("Zweifarbig", "Two colors"))}</option></select></label>
       <label><span>${captureEscape(localText("Farbe", "Color"))}</span><div class="color-input-pair"><input data-add-color-picker="color_hex" type="color" value="#${captureEscape(values.color_hex || "808080")}"><input data-add-color-field="color_hex" maxlength="7" required value="${captureEscape(values.color_hex || "808080")}" inputmode="text" spellcheck="false" placeholder="808080"></div></label>
       <label data-add-color-secondary hidden><span>${captureEscape(localText("Zweite Farbe", "Second color"))}</span><div class="color-input-pair"><input data-add-color-picker="secondary_color_hex" type="color" value="#${captureEscape(values.secondary_color_hex || "FFFFFF")}"><input data-add-color-field="secondary_color_hex" maxlength="7" value="${captureEscape(values.secondary_color_hex || "FFFFFF")}" inputmode="text" spellcheck="false" placeholder="FFFFFF"></div></label>
@@ -242,7 +242,7 @@ function newRefillColorRow(values = {}) {
   row.innerHTML = `
     <div class="add-color-row-head"><strong>${captureEscape(localText("Neue Farbe", "New color"))}</strong><button class="remove-unit-button" data-remove-add-refill-color type="button" aria-label="${captureEscape(localText("Farbe entfernen", "Remove color"))}">×</button></div>
     <div class="add-color-row-grid">
-      <label><span>${captureEscape(localText("Farbname", "Color name"))}</span><input data-add-refill-color-field="color_name" required maxlength="64" value="${captureEscape(values.color_name || "")}" placeholder="z. B. White"></label>
+      <label><span>${captureEscape(localText("Farbname", "Color name"))}</span><input data-add-refill-color-field="color_name" required maxlength="64" value="${captureEscape(values.color_name || "")}" placeholder="${captureEscape(localText("z. B. White", "e.g. White"))}"></label>
       <label><span>${captureEscape(localText("Farbtyp", "Color type"))}</span><select data-add-refill-color-field="color_mode"><option value="single">${captureEscape(localText("Einfarbig", "Single color"))}</option><option value="multi">${captureEscape(localText("Zweifarbig", "Two colors"))}</option></select></label>
       <label><span>${captureEscape(localText("Farbe", "Color"))}</span><div class="color-input-pair"><input data-add-refill-color-picker="color_hex" type="color" value="#${captureEscape(values.color_hex || "808080")}"><input data-add-refill-color-field="color_hex" maxlength="7" required value="${captureEscape(values.color_hex || "808080")}" inputmode="text" spellcheck="false" placeholder="808080"></div></label>
       <label data-add-refill-color-secondary hidden><span>${captureEscape(localText("Zweite Farbe", "Second color"))}</span><div class="color-input-pair"><input data-add-refill-color-picker="secondary_color_hex" type="color" value="#${captureEscape(values.secondary_color_hex || "FFFFFF")}"><input data-add-refill-color-field="secondary_color_hex" maxlength="7" value="${captureEscape(values.secondary_color_hex || "FFFFFF")}" inputmode="text" spellcheck="false" placeholder="FFFFFF"></div></label>
@@ -433,7 +433,7 @@ function populateCaptureCatalog() {
   if (additiveTarget) {
     additiveTarget.innerHTML = additives.map((value) => `<label class="additive-option"><input type="checkbox" name="material_additives" value="${captureEscape(value)}"><span>${captureEscape(value)}</span></label>`).join("");
   }
-  fillSelect(document.getElementById("capture-finish"), state.catalog.finishes || ["Normal"], (value) => value, (value) => value, t("common.please_select"));
+  fillSelect(document.getElementById("capture-finish"), state.catalog.finishes || ["Normal"], (value) => value, (value) => localizedFinish(value), t("common.please_select"));
 
   filterProductLineSelect();
   filterRefillProductLineSelect();
@@ -474,7 +474,7 @@ function createUnitRow(values = {}) {
       <button class="remove-unit-button" type="button" data-remove-unit aria-label="${t("capture.remove_color")}">×</button>
     </div>
     <div class="capture-unit-grid">
-      <label><span>${t("capture.color_name")}</span><input data-unit-field="color_name" required value="${captureEscape(values.color_name || "")}" placeholder="z. B. Almond Purple"></label>
+      <label><span>${t("capture.color_name")}</span><input data-unit-field="color_name" required value="${captureEscape(values.color_name || "")}" placeholder="${captureEscape(t("capture.color_name_placeholder"))}"></label>
       <label><span>${t("capture.color_mode")}</span><select data-unit-field="color_mode" required><option value="single">${t("capture.single_color")}</option><option value="multi">${t("capture.two_colors")}</option></select></label>
       <label><span>${t("capture.color_primary")}</span><div class="color-input-pair"><input data-unit-color-picker="primary" type="color" value="#${captureEscape(values.color_hex || "808080")}"><input data-unit-field="color_hex" maxlength="7" required value="${captureEscape(values.color_hex || "808080")}"></div></label>
       <label data-multi-color hidden><span>${t("capture.color_secondary")}</span><div class="color-input-pair"><input data-unit-color-picker="secondary" type="color" value="#${captureEscape(values.secondary_color_hex || "FFFFFF")}"><input data-unit-field="secondary_color_hex" maxlength="7" value="${captureEscape(values.secondary_color_hex || "FFFFFF")}"></div></label>
@@ -658,7 +658,7 @@ function updateExistingCarrierWeight() {
 }
 
 function setCaptureStep(step) {
-  captureState.step = Math.min(3, Math.max(1, Number(step)));
+  captureState.step = Math.min(2, Math.max(1, Number(step)));
   document.querySelectorAll("[data-capture-step-panel]").forEach((panel) => {
     panel.hidden = Number(panel.dataset.captureStepPanel) !== captureState.step;
   });
@@ -805,7 +805,7 @@ function isControlledCaptureCreate(operation) {
   }
   if (method !== "POST") return false;
   return [
-    "vendor", "filament", "spool",
+    "vendor", "filament", "spool", "setting/locations",
     "setting/extra_fields_filament", "setting/extra_fields_spool",
   ].includes(path) || /^field\/(filament|spool)\/[a-z0-9_]+$/.test(path);
 }
@@ -835,7 +835,7 @@ function firstWriteBlockedMarkup(kind) {
         "Freigegeben sind neue Hersteller, neue Filamente und die dazugehörigen Spulen. Fehlende Helper-Zusatzfelder dürfen nach sichtbarer Vorschau ergänzt werden; neue Lagerorte bleiben noch gesperrt.",
         "New vendors, new filaments and their spools are enabled. Missing Helper extra fields may be added after a visible preview; new locations remain blocked.",
       );
-  return `<section class="write-gate is-disabled"><div><strong>${captureEscape(localText("Kontrollierter Schreibblock", "Controlled write stage"))}</strong><p>${captureEscape(description)}</p></div><span class="preview-safety-badge">DEV · blocked</span></section>`;
+  return `<section class="write-gate is-disabled"><div><strong>${captureEscape(localText("Änderung nicht freigegeben", "Change not allowed"))}</strong><p>${captureEscape(description)}</p></div></section>`;
 }
 
 function createdSpoolIds(result) {
@@ -874,7 +874,7 @@ function verifyCaptureWrite(result) {
 function kpiAssetUrl(name) {
   const script = [...document.scripts].find((item) => /\/static\/js\/capture\.js(?:\?|$)/.test(item.src));
   const url = new URL(`../img/kpi/${name}.png`, script?.src || document.baseURI);
-  url.searchParams.set("v", "1.0.0");
+  url.searchParams.set("v", "1.0.0-r3");
   return url.href;
 }
 
@@ -906,163 +906,86 @@ function applyDashboardKpiImages() {
   });
 }
 
-function previewUnitCard(unit) {
-  const carrier = unit.carrier;
-  const colors = Array.isArray(unit.multi_color_hexes) && unit.multi_color_hexes.length >= 2 ? unit.multi_color_hexes : [unit.color_hex];
-  const colorStyle = colors.length >= 2 ? `background:linear-gradient(90deg,#${captureEscape(colors[0])} 0 50%,#${captureEscape(colors[1])} 50% 100%)` : `--preview-color:#${captureEscape(colors[0])}`;
-  const kindLabels = {
-    original_spool: localText("Originalspule", "Original spool"),
-    refill_mounted: localText("Refill auf Träger", "Refill on carrier"),
-    refill_unopened: localText("Ungeöffnetes Refill", "Unopened refill"),
-    respooled: localText("Umgespulte Rolle", "Respooled roll"),
-  };
-  return `<article class="preview-unit-card">
-    <span class="preview-color" style="${colorStyle}"></span>
-    <div><strong>${captureEscape(unit.filament_name)}</strong><small>${captureEscape(kindLabels[unit.kind] || unit.kind)} · ${unit.quantity}× · ${captureEscape(unit.location)}</small></div>
-    <div class="preview-unit-meta"><span>${unit.filament_action === "reuse_filament" ? t("capture.filament_existing") : t("capture.filament_new")}</span><strong>${carrier ? t("capture.empty_weight", { weight: formatNumber(carrier.empty_weight) }) : t("capture.without_carrier")}</strong><small>${captureEscape(localText(`Restbestand: ${formatNumber(unit.remaining_weight)} g`, `Remaining: ${formatNumber(unit.remaining_weight)} g`))}</small></div>
-  </article>`;
-}
-
-function writeGateMarkup(preview) {
-  if (!preview.write_enabled) {
-    return `<section class="write-gate is-disabled"><div><strong>${t("capture.write_gate_title")}</strong><p>${t("capture.write_disabled_config")}</p></div><span class="preview-safety-badge">write_enabled: false</span></section>`;
+function captureWriteBlockReason(preview) {
+  if (!preview?.write_enabled) {
+    return localText(
+      "Spoolman-Schreibzugriff ist für diese Installation nicht verfügbar.",
+      "Spoolman write access is not available for this installation.",
+    );
   }
-  if (!preview.first_write_allowed || !operationsMatch(preview, isControlledCaptureCreate)) return firstWriteBlockedMarkup("capture");
-  if (!preview.can_execute) {
-    const missing = Object.entries(preview.extra_field_check?.missing || {}).map(([entity, keys]) => `${entity}: ${keys.join(", ")}`);
-    const invalid = Object.entries(preview.extra_field_check?.invalid || {}).map(([entity, values]) => `${entity}: ${values.join(", ")}`);
-    const repairs = Object.entries(preview.extra_field_check?.repairs || {}).map(([entity, values]) => `${entity}: ${values.map((item) => item.key).join(", ")}`);
-    const fields = [...missing, ...invalid, ...repairs].join(" · ");
-    const canCreate = (missing.length > 0 || repairs.length > 0) && invalid.length === 0;
-    const explanation = canCreate
-      ? localText(`Benötigte Felder oder Auswahlwerte müssen ergänzt werden: ${fields}`, `Required fields or choice values must be added: ${fields}`)
-      : t("capture.missing_extra_fields", { fields: captureEscape(fields) });
-    return `<section class="write-gate is-disabled"><div><strong>${t("capture.write_gate_title")}</strong><p>${captureEscape(explanation)}</p>${canCreate ? `<button class="secondary-button" type="button" data-enable-extra-fields>${captureEscape(localText("Änderungen prüfen und mit anlegen", "Review and create changes"))}</button>` : ""}</div><span class="preview-safety-badge">write_enabled: true · blocked</span></section>`;
+  if (!preview.first_write_allowed || !operationsMatch(preview, isControlledCaptureCreate)) {
+    return localText(
+      "Die angeforderte Änderung gehört nicht zu den vom Helper unterstützten Schreiboperationen.",
+      "The requested change is not part of the write operations supported by the Helper.",
+    );
   }
-  return `<section class="write-gate is-enabled">
-    <div><strong>${t("capture.write_gate_title")}</strong><p>${t("capture.write_gate_description")}</p><small>${t("capture.single_use_preview")}</small></div>
-    <label class="write-confirm"><input type="checkbox" data-write-confirm><span>${t("capture.write_confirm_checkbox")}</span></label>
-    <button class="primary-button write-execute-button" type="button" data-execute-preview="${captureEscape(preview.preview_id)}" data-operation-count="${Number(preview.totals?.planned_operations || 0)}" disabled>${t("capture.execute_button")}</button>
-  </section>`;
+  const invalid = Object.entries(preview.extra_field_check?.invalid || {})
+    .flatMap(([entity, values]) => values.map((value) => `${entity}: ${value}`));
+  const missing = Object.entries(preview.extra_field_check?.missing || {})
+    .flatMap(([entity, keys]) => keys.map((key) => `${entity}: ${key}`));
+  const repairs = Object.entries(preview.extra_field_check?.repairs || {})
+    .flatMap(([entity, values]) => values.map((item) => `${entity}: ${item.key}`));
+  const details = [...invalid, ...missing, ...repairs].join(" · ");
+  return details
+    ? localText(`Spoolman-Metadaten konnten nicht automatisch vorbereitet werden: ${details}`, `Spoolman metadata could not be prepared automatically: ${details}`)
+    : localText("Die Eingaben konnten nicht gespeichert werden.", "The capture could not be saved.");
 }
 
-async function enableMissingExtraFields(button) {
-  if (!captureState.lastPreview) return;
-  button.disabled = true;
-  try {
-    const preferences = { ...currentLocationPreferences(), auto_manage_extra_fields: true };
-    const response = await fetch(apiUrl("helper/location-settings"), {
-      method: "POST",
-      cache: "no-store",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(preferences),
-    });
-    state.locationPreferences = await readJson(response);
-    const checkbox = document.getElementById("auto-manage-extra-fields");
-    if (checkbox) checkbox.checked = true;
-    await loadSpoolman(false);
-    const preview = await requestCapturePreview(captureState.lastPreview.payload);
-    renderCapturePreview(document.getElementById(captureState.lastPreview.targetId), preview);
-    showToast(localText("Fehlende Felder wurden in die Schreibvorschau aufgenommen.", "Missing fields were added to the write preview."));
-  } catch (error) {
-    showToast(error.message, true);
-  } finally {
-    button.disabled = false;
+function captureResultHasWrites(result) {
+  return (result?.results || []).some((item) => ["created", "updated", "reused"].includes(item.status));
+}
+
+async function executeCapturePayload(payload) {
+  const preview = await requestCapturePreview(payload);
+  if (!preview.can_execute || !preview.first_write_allowed || !operationsMatch(preview, isControlledCaptureCreate)) {
+    throw new Error(captureWriteBlockReason(preview));
   }
+  const result = await requestCaptureExecution(preview.preview_id);
+  await loadRuntime();
+  await loadSpoolman(false);
+  if (!verifyCaptureWrite(result)) {
+    throw new Error(localText(
+      "Spoolman hat den Schreibvorgang beantwortet, aber die neu angelegten Daten konnten beim anschließenden Rücklesen nicht vollständig bestätigt werden.",
+      "Spoolman answered the write request, but the newly created data could not be fully confirmed during the following read-back.",
+    ));
+  }
+  return result;
 }
 
-function executionResultRows(results) {
-  return (results || []).map((result) => {
-    const label = result.status === "created" ? t("capture.result_created") : result.status === "updated" ? t("capture.result_updated") : result.status === "reused" ? t("capture.result_reused") : t("capture.result_failed");
-    return `<tr><td>${captureEscape(result.index)}</td><td><span class="method-badge">${captureEscape(result.method || "POST")}</span></td><td>${captureEscape(operationLabel(result))}</td><td><code>${captureEscape(result.path || "")}</code></td><td><span class="execution-${captureEscape(result.status || "failed")}">${captureEscape(label)}${result.id != null ? ` · #${captureEscape(result.id)}` : ""}</span></td></tr>`;
-  }).join("");
+function resetNewCaptureForm() {
+  const form = document.getElementById("new-capture-form");
+  form?.reset();
+  const list = document.getElementById("capture-unit-list");
+  if (list) {
+    list.replaceChildren();
+    createUnitRow();
+  }
+  toggleCustomMaterial();
+  setCaptureStep(1);
 }
 
-function renderExecutionResult(target, result, failed = false) {
-  const results = result?.results || [];
-  const executed = Number(result?.executed_operations || results.filter((item) => item.status !== "failed").length);
-  const created = results.filter((item) => item.status === "created").length;
-  const updated = results.filter((item) => item.status === "updated").length;
-  const reused = Number(result?.reused_operations || results.filter((item) => item.status === "reused").length);
-  const box = document.createElement("section");
-  box.className = `execution-result${failed ? " is-error" : ""}`;
-  box.innerHTML = `
-    <header><div><strong>${t("capture.execution_results")}</strong><p>${failed ? t("capture.partial_write_warning") : t("capture.execution_complete")}</p></div></header>
-    <div class="preview-summary-grid execution-summary-grid"><article><span>${t("capture.successful_count")}</span><strong>${executed}</strong></article><article><span>${t("capture.created_count")}</span><strong>${created}</strong></article><article><span>${t("capture.updated_count")}</span><strong>${updated}</strong></article><article><span>${t("capture.reused_count")}</span><strong>${reused}</strong></article></div>
-    ${results.length ? `<div class="table-wrap"><table><thead><tr><th>#</th><th>${t("capture.method")}</th><th>${t("capture.action")}</th><th>${t("capture.endpoint")}</th><th>${t("capture.status")}</th></tr></thead><tbody>${executionResultRows(results)}</tbody></table></div>` : ""}`;
-  target.appendChild(box);
-}
-
-async function executeCapturePreview(button) {
-  const target = button.closest(".capture-preview");
-  const previewId = button.dataset.executePreview;
-  const count = Number(button.dataset.operationCount || 0);
-  if (!window.confirm(t("capture.final_confirmation", { count }))) return;
+async function saveNewCapture() {
+  if (!validatePanel(2)) return;
+  const button = document.getElementById("save-new-capture");
   button.disabled = true;
   button.textContent = t("capture.executing");
   try {
-    const result = await requestCaptureExecution(previewId);
-    target.querySelector(".write-gate")?.remove();
-    renderExecutionResult(target, result, false);
-    await loadRuntime();
-    await loadSpoolman(false);
-    if (!verifyCaptureWrite(result)) {
-      throw new Error(localText(
-        "Spoolman hat den Schreibvorgang beantwortet, aber Hersteller, Filament oder Spule konnten beim anschließenden Rücklesen nicht vollständig bestätigt werden.",
-        "Spoolman answered the write request, but the vendor, filament or spool could not be fully confirmed during the following read-back.",
-      ));
-    }
-    showToast(t("capture.execution_complete"));
+    const result = await executeCapturePayload(newCapturePayload());
+    resetNewCaptureForm();
+    routeTo("dashboard");
+    showToast(localText(
+      `In Spoolman gespeichert · ${createdSpoolIds(result).length} physische Einheit(en) angelegt.`,
+      `Saved to Spoolman · ${createdSpoolIds(result).length} physical unit(s) created.`,
+    ));
   } catch (error) {
-    const detail = error.detail || {};
-    renderExecutionResult(target, detail, true);
-    if ((detail.results || []).some((item) => ["created", "updated"].includes(item.status))) {
+    if (captureResultHasWrites(error.detail)) {
       await loadRuntime();
       await loadSpoolman(false);
     }
     showToast(error.message, true);
-  }
-}
-
-function renderCapturePreview(target, preview) {
-  const warnings = (preview.warnings || []).map((warning) => {
-    const key = typeof warning === "string" ? warning : warning.key;
-    const params = typeof warning === "string" ? {} : (warning.params || {});
-    return `<li>${captureEscape(t(key, params))}</li>`;
-  }).join("");
-  const operations = (preview.operations || []).map((operation, index) => `<tr><td>${index + 1}</td><td><span class="method-badge">${captureEscape(operation.method)}</span></td><td>${captureEscape(operationLabel(operation))}</td><td><code>${captureEscape(operation.path)}</code></td><td><span class="not-executed">${t("capture.not_executed")}</span></td></tr>`).join("");
-  target.hidden = false;
-  target.innerHTML = `
-    <section class="preview-summary-grid">
-      <article><span>${t("capture.physical_units")}</span><strong>${preview.totals.physical_units}</strong></article>
-      <article><span>${t("capture.complete_spools")}</span><strong>${preview.totals.normal_spools}</strong></article>
-      <article><span>${t("capture.refills")}</span><strong>${preview.totals.refills}</strong></article>
-      <article><span>${t("capture.planned_steps")}</span><strong>${preview.totals.planned_operations}</strong></article>
-      <article class="safe"><span>${t("capture.executed")}</span><strong>${preview.executed_operations}</strong></article>
-    </section>
-    <div class="preview-unit-list">${preview.units.map(previewUnitCard).join("")}</div>
-    ${warnings ? `<section class="preview-warning"><strong>${t("capture.notes")}</strong><ul>${warnings}</ul></section>` : ""}
-    <section class="preview-operations"><header><div><h3>${t("capture.operations")}</h3><p>${t("capture.safety_table")}</p></div><span class="preview-safety-badge">write_enabled: ${preview.write_enabled ? "true" : "false"}</span></header><div class="table-wrap"><table><thead><tr><th>#</th><th>${t("capture.method")}</th><th>${t("capture.action")}</th><th>${t("capture.endpoint")}</th><th>${t("capture.status")}</th></tr></thead><tbody>${operations}</tbody></table></div><details><summary>${t("capture.show_payloads")}</summary><pre>${captureEscape(JSON.stringify(preview.operations, null, 2))}</pre></details></section>
-    ${writeGateMarkup(preview)}`;
-}
-
-async function buildNewCapturePreview() {
-  if (!validatePanel(2)) return;
-  const button = document.getElementById("build-new-preview");
-  button.disabled = true;
-  button.textContent = t("common.checking");
-  try {
-    const payload = newCapturePayload();
-    captureState.lastPreview = { payload, targetId: "new-capture-preview" };
-    const preview = await requestCapturePreview(payload);
-    renderCapturePreview(document.getElementById("new-capture-preview"), preview);
-    setCaptureStep(3);
-    showToast(t("capture.preview_created"));
-  } catch (error) {
-    showToast(error.message, true);
   } finally {
     button.disabled = false;
-    button.textContent = t("capture.build_preview");
+    button.textContent = t("capture.execute_button");
   }
 }
 
@@ -1193,22 +1116,29 @@ function updateExistingRefillFields() {
   }
 }
 
-async function submitExistingPreview(form, mode, targetId) {
+async function submitExistingCapture(form, mode) {
   if (!form.reportValidity()) return;
   const button = form.querySelector('button[type="submit"]');
   button.disabled = true;
-  button.textContent = t("common.checking");
+  button.textContent = t("capture.executing");
   try {
-    const payload = existingPayload(form, mode);
-    captureState.lastPreview = { payload, targetId };
-    const preview = await requestCapturePreview(payload);
-    renderCapturePreview(document.getElementById(targetId), preview);
-    showToast(t("capture.preview_created"));
+    const result = await executeCapturePayload(existingPayload(form, mode));
+    const panel = form.closest(".inline-capture-panel");
+    form.reset();
+    if (panel) panel.hidden = true;
+    showToast(localText(
+      `In Spoolman gespeichert · ${createdSpoolIds(result).length} physische Einheit(en) angelegt.`,
+      `Saved to Spoolman · ${createdSpoolIds(result).length} physical unit(s) created.`,
+    ));
   } catch (error) {
+    if (captureResultHasWrites(error.detail)) {
+      await loadRuntime();
+      await loadSpoolman(false);
+    }
     showToast(error.message, true);
   } finally {
     button.disabled = false;
-    button.textContent = t("capture.build_write_preview");
+    button.textContent = t("capture.execute_button");
   }
 }
 
@@ -1434,10 +1364,10 @@ function maintenanceWriteGateMarkup(preview) {
     return `<section class="write-gate is-disabled"><div><strong>${captureEscape(localText("Keine Änderung", "No change"))}</strong><p>${captureEscape(localText("Die gewählten Werte entsprechen bereits Spoolman.", "The selected values already match Spoolman."))}</p></div><span class="preview-safety-badge">0 operations</span></section>`;
   }
   if (!preview.write_enabled) {
-    return `<section class="write-gate is-disabled"><div><strong>${captureEscape(t("spool.metadata.write_title"))}</strong><p>${captureEscape(t("capture.write_disabled_config"))}</p></div><span class="preview-safety-badge">write_enabled: false</span></section>`;
+    return `<section class="write-gate is-disabled"><div><strong>${captureEscape(t("spool.metadata.write_title"))}</strong><p>${captureEscape(t("capture.write_disabled_config"))}</p></div></section>`;
   }
   if (!preview.can_execute || !operationsMatch(preview, isControlledMaintenanceOperation)) return firstWriteBlockedMarkup("maintenance");
-  return `<section class="write-gate is-enabled"><div><strong>${captureEscape(t("spool.metadata.write_title"))}</strong><p>${captureEscape(t("spool.metadata.write_description"))}</p></div><label class="write-confirm"><input type="checkbox" data-maintenance-confirm><span>${captureEscape(t("spool.metadata.confirm"))}</span></label><button class="primary-button" type="button" data-maintenance-execute="${captureEscape(preview.preview_id)}" data-maintenance-expected-remaining="${preview.spool?.remaining_weight == null ? "" : captureEscape(preview.spool.remaining_weight)}" disabled>${captureEscape(t("spool.metadata.execute_button"))}</button></section>`;
+  return `<section class="write-gate is-enabled"><div><strong>${captureEscape(t("spool.metadata.write_title"))}</strong><p>${captureEscape(t("spool.metadata.write_description"))}</p></div><button class="primary-button" type="button" data-maintenance-execute="${captureEscape(preview.preview_id)}" data-maintenance-expected-remaining="${preview.spool?.remaining_weight == null ? "" : captureEscape(preview.spool.remaining_weight)}">${captureEscape(t("spool.metadata.execute_button"))}</button></section>`;
 }
 
 function renderMaintenancePreview(target, preview) {
@@ -1447,7 +1377,7 @@ function renderMaintenancePreview(target, preview) {
   const preservation = preserved.length
     ? `<p class="muted small-copy">${captureEscape(localText("Unverändert erhaltene Extra-Felder", "Preserved extra fields"))}: <code>${captureEscape(preserved.join(", "))}</code></p>`
     : "";
-  target.innerHTML = `<section class="preview-operations"><header><div><h3>${captureEscape(t("spool.metadata.preview_title"))}</h3><p>${captureEscape(t("spool.metadata.preview_description"))}</p></div><span class="preview-safety-badge">write_enabled: ${preview.write_enabled ? "true" : "false"}</span></header>${preservation}<div class="table-wrap"><table><thead><tr><th>#</th><th>${captureEscape(t("capture.method"))}</th><th>${captureEscape(t("capture.action"))}</th><th>${captureEscape(t("capture.endpoint"))}</th><th>${captureEscape(t("capture.status"))}</th></tr></thead><tbody>${operations}</tbody></table></div><details><summary>${captureEscape(t("capture.show_payloads"))}</summary><pre>${captureEscape(JSON.stringify(preview.operations, null, 2))}</pre></details></section>${maintenanceWriteGateMarkup(preview)}`;
+  target.innerHTML = `<section class="preview-operations"><header><div><h3>${captureEscape(t("spool.metadata.preview_title"))}</h3><p>${captureEscape(t("spool.metadata.preview_description"))}</p></div></header>${preservation}<div class="table-wrap"><table><thead><tr><th>#</th><th>${captureEscape(t("capture.method"))}</th><th>${captureEscape(t("capture.action"))}</th><th>${captureEscape(t("capture.endpoint"))}</th><th>${captureEscape(t("capture.status"))}</th></tr></thead><tbody>${operations}</tbody></table></div><details><summary>${captureEscape(t("capture.show_payloads"))}</summary><pre>${captureEscape(JSON.stringify(preview.operations, null, 2))}</pre></details></section>${maintenanceWriteGateMarkup(preview)}`;
 }
 
 async function buildMaintenancePreview(panel) {
@@ -1502,7 +1432,6 @@ async function buildMaintenancePreview(panel) {
 }
 
 async function executeMaintenancePreview(button) {
-  if (!window.confirm(t("spool.metadata.final_confirmation"))) return;
   const panel = button.closest("[data-maintenance-panel]");
   const spoolId = Number(panel?.dataset.spoolId);
   const expectedLocation = panel?.querySelector("[data-maintenance-location]")?.value || "";
@@ -1747,7 +1676,7 @@ function renderLifecyclePreview(target, preview) {
   const rows = (preview.operations || []).map((operation) => `<tr><td><span class="method-badge">${captureEscape(operation.method)}</span></td><td><code>${captureEscape(operation.path)}</code></td><td><span class="not-executed">${captureEscape(t("capture.not_executed"))}</span></td></tr>`).join("");
   const removesFilament = (preview.operations || []).some((operation) => String(operation.path || "").includes("/filament/"));
   target.hidden = false;
-  target.innerHTML = `<section class="preview-operations ${destructive ? "danger-preview" : ""}"><header><div><h3>${captureEscape(destructive ? localText("Endgültiges Löschen prüfen", "Review permanent deletion") : localText("Änderung prüfen", "Review change"))}</h3><p>#${captureEscape(preview.spool.id)} · ${captureEscape(preview.spool.vendor_name)} · ${captureEscape(preview.spool.filament_name)} · ${formatWeight(preview.spool.remaining_weight)}</p></div></header><div class="table-wrap"><table><thead><tr><th>${captureEscape(t("capture.method"))}</th><th>${captureEscape(t("capture.endpoint"))}</th><th>${captureEscape(t("capture.status"))}</th></tr></thead><tbody>${rows}</tbody></table></div>${removesFilament ? `<p class="danger-copy">${captureEscape(localText("Auch der danach unbenutzte Filament-/Farbdatensatz wird gelöscht.", "The filament/color record that becomes unused will also be deleted."))}</p>` : ""}${destructive ? `<p class="danger-copy">${captureEscape(localText("Diese Aktion kann nicht rückgängig gemacht werden.", "This action cannot be undone."))}</p>` : ""}</section>${preview.write_enabled && preview.can_execute ? `<section class="write-gate is-enabled"><label class="write-confirm"><input type="checkbox" data-lifecycle-confirm><span>${captureEscape(destructive ? localText("Ich möchte diese Löschoperation(en) endgültig ausführen.", "I want to permanently execute these delete operation(s).") : localText("Änderung in Spoolman ausführen.", "Apply this change to Spoolman."))}</span></label><button class="${destructive ? "danger-button" : "primary-button"}" type="button" data-lifecycle-execute="${captureEscape(preview.preview_id)}" data-lifecycle-action="${captureEscape(preview.action)}" disabled>${captureEscape(destructive ? localText("Endgültig löschen", "Delete permanently") : localText("Ausführen", "Execute"))}</button></section>` : `<section class="write-gate is-disabled"><strong>${captureEscape(localText("Schreiben deaktiviert", "Write disabled"))}</strong></section>`}`;
+  target.innerHTML = `<section class="preview-operations ${destructive ? "danger-preview" : ""}"><header><div><h3>${captureEscape(destructive ? localText("Endgültiges Löschen prüfen", "Review permanent deletion") : localText("Änderung prüfen", "Review change"))}</h3><p>#${captureEscape(preview.spool.id)} · ${captureEscape(preview.spool.vendor_name)} · ${captureEscape(preview.spool.filament_name)} · ${formatWeight(preview.spool.remaining_weight)}</p></div></header><div class="table-wrap"><table><thead><tr><th>${captureEscape(t("capture.method"))}</th><th>${captureEscape(t("capture.endpoint"))}</th><th>${captureEscape(t("capture.status"))}</th></tr></thead><tbody>${rows}</tbody></table></div>${removesFilament ? `<p class="danger-copy">${captureEscape(localText("Auch der danach unbenutzte Filament-/Farbdatensatz wird gelöscht.", "The filament/color record that becomes unused will also be deleted."))}</p>` : ""}${destructive ? `<p class="danger-copy">${captureEscape(localText("Diese Aktion kann nicht rückgängig gemacht werden.", "This action cannot be undone."))}</p>` : ""}</section>${preview.write_enabled && preview.can_execute ? (destructive ? `<section class="write-gate is-enabled"><label class="write-confirm"><input type="checkbox" data-lifecycle-confirm><span>${captureEscape(localText("Ich möchte diese Löschoperation(en) endgültig ausführen.", "I want to permanently execute these delete operation(s)."))}</span></label><button class="danger-button" type="button" data-lifecycle-execute="${captureEscape(preview.preview_id)}" data-lifecycle-action="${captureEscape(preview.action)}" disabled>${captureEscape(localText("Endgültig löschen", "Delete permanently"))}</button></section>` : `<section class="write-gate is-enabled"><button class="primary-button" type="button" data-lifecycle-execute="${captureEscape(preview.preview_id)}" data-lifecycle-action="${captureEscape(preview.action)}">${captureEscape(localText("Ausführen", "Execute"))}</button></section>`) : `<section class="write-gate is-disabled"><strong>${captureEscape(localText("Schreiben deaktiviert", "Write disabled"))}</strong></section>`}`;
 }
 
 async function buildLifecyclePreview(button) {
@@ -1800,7 +1729,7 @@ function filamentCorrectionPanelMarkup(spool) {
         <label><span>${captureEscape(localText("Farbe", "Color"))}</span><select data-filament-change-color required></select></label>
       </div>
       <div class="filament-change-new-color" data-filament-change-new hidden>
-        <label><span>${captureEscape(localText("Farbname", "Color name"))}</span><input data-filament-change-name maxlength="64" placeholder="z. B. White"></label>
+        <label><span>${captureEscape(localText("Farbname", "Color name"))}</span><input data-filament-change-name maxlength="64" placeholder="${captureEscape(localText("z. B. White", "e.g. White"))}"></label>
         <label><span>${captureEscape(localText("Farbtyp", "Color type"))}</span><select data-filament-change-mode><option value="single">${captureEscape(localText("Einfarbig", "Single color"))}</option><option value="multi">${captureEscape(localText("Zweifarbig", "Two colors"))}</option></select></label>
         <label><span>${captureEscape(localText("Farbe", "Color"))}</span><div class="color-input-pair"><input data-filament-change-primary-picker type="color" value="#808080"><input data-filament-change-primary maxlength="7" value="808080" inputmode="text" spellcheck="false" placeholder="808080"></div></label>
         <label data-filament-change-secondary-wrap hidden><span>${captureEscape(localText("Zweite Farbe", "Second color"))}</span><div class="color-input-pair"><input data-filament-change-secondary-picker type="color" value="#FFFFFF"><input data-filament-change-secondary maxlength="7" value="FFFFFF" inputmode="text" spellcheck="false" placeholder="FFFFFF"></div></label>
@@ -1856,7 +1785,7 @@ async function requestFilamentChangeExecution(previewId) {
 function renderFilamentChangePreview(target, preview) {
   const operations = (preview.operations || []).map((operation, index) => `<tr><td>${index + 1}</td><td><span class="method-badge">${captureEscape(operation.method)}</span></td><td><code>${captureEscape(operation.path)}</code></td><td><span class="not-executed">${captureEscape(t("capture.not_executed"))}</span></td></tr>`).join("");
   target.hidden = false;
-  target.innerHTML = `<section class="preview-operations"><header><div><h3>${captureEscape(localText("Filament-Korrektur prüfen", "Review filament correction"))}</h3><p>${captureEscape(preview.spool.current_filament_name)} → ${captureEscape(preview.spool.target_filament_name)}</p></div></header><div class="table-wrap"><table><thead><tr><th>#</th><th>${captureEscape(t("capture.method"))}</th><th>${captureEscape(t("capture.endpoint"))}</th><th>${captureEscape(t("capture.status"))}</th></tr></thead><tbody>${operations}</tbody></table></div></section>${preview.write_enabled && preview.can_execute ? `<section class="write-gate is-enabled"><label class="write-confirm"><input type="checkbox" data-filament-change-confirm><span>${captureEscape(localText("Diese Filament-/Farbzuordnung übernehmen.", "Apply this filament/color assignment."))}</span></label><button class="primary-button" type="button" data-filament-change-execute="${captureEscape(preview.preview_id)}" disabled>${captureEscape(localText("Korrektur ausführen", "Apply correction"))}</button></section>` : ""}`;
+  target.innerHTML = `<section class="preview-operations"><header><div><h3>${captureEscape(localText("Filament-Korrektur prüfen", "Review filament correction"))}</h3><p>${captureEscape(preview.spool.current_filament_name)} → ${captureEscape(preview.spool.target_filament_name)}</p></div></header><div class="table-wrap"><table><thead><tr><th>#</th><th>${captureEscape(t("capture.method"))}</th><th>${captureEscape(t("capture.endpoint"))}</th><th>${captureEscape(t("capture.status"))}</th></tr></thead><tbody>${operations}</tbody></table></div></section>${preview.write_enabled && preview.can_execute ? `<section class="write-gate is-enabled"><button class="primary-button" type="button" data-filament-change-execute="${captureEscape(preview.preview_id)}">${captureEscape(localText("Korrektur ausführen", "Apply correction"))}</button></section>` : ""}`;
 }
 
 async function buildFilamentChangePreview(panel) {
@@ -1897,6 +1826,14 @@ async function executeFilamentChange(button) {
   }
 }
 
+function visibleFilamentComment(value) {
+  return String(value || "")
+    .split(/\r?\n/)
+    .filter((line) => !/^\s*(?:Produktlinie|Product line)\s*:\s*/i.test(line))
+    .join("\n")
+    .trim();
+}
+
 function physicalKindForSpool(spool) {
   const formMap = {
     "Originalspule": "original_spool",
@@ -1912,10 +1849,10 @@ function openSpoolDialog(spool) {
   const content = document.getElementById("spool-detail-content");
   const link = `${state.settings?.spoolman_url || "#"}/spool/show/${spool.id}`;
   const additives = spool.material_additives || spool.material_variant || "";
-  const subtitle = [spool.vendor_name, spool.material, additives, spool.finish && spool.finish !== "Normal" ? spool.finish : ""].filter(Boolean).join(" · ");
+  const subtitle = [spool.vendor_name, spool.material, additives, spool.finish && spool.finish !== "Normal" ? localizedFinish(spool.finish) : ""].filter(Boolean).join(" · ");
   const additionalRows = [
-    [localText("Spulenform", "Spool form"), spool.spool_form],
-    [localText("Leergewicht-Quelle", "Tare weight source"), spool.spool_weight_source],
+    [localText("Spulenform", "Spool form"), localizedSpoolForm(spool.spool_form)],
+    [localText("Leergewicht-Quelle", "Tare weight source"), localizedWeightSource(spool.spool_weight_source)],
     [localText("Kern-/Refill-System", "Core/refill system"), spool.core_system],
     [localText("Chargennummer", "Lot number"), spool.lot_nr],
     [localText("Preis", "Price"), spool.price != null ? `${formatNumber(Number(spool.price), 2)} €` : ""],
@@ -1924,13 +1861,13 @@ function openSpoolDialog(spool) {
     [localText("Betttemperatur", "Bed temperature"), spool.settings_bed_temp != null ? `${spool.settings_bed_temp} °C` : ""],
     [localText("Externe ID", "External ID"), spool.external_id],
     [localText("Spulenkommentar", "Spool comment"), spool.comment],
-    [localText("Filamentkommentar", "Filament comment"), spool.filament_comment],
+    [localText("Filamentkommentar", "Filament comment"), visibleFilamentComment(spool.filament_comment)],
   ].filter(([, value]) => value !== null && value !== undefined && String(value).trim());
   content.innerHTML = `
     <div class="spool-dialog-layout">
       <div class="spool-dialog-visual">${spoolVisualSvg(spool)}</div>
       <div class="spool-dialog-copy"><span class="eyebrow">Spule #${captureEscape(spool.id)}</span><h2>${captureEscape(spool.filament_name)}</h2><p>${captureEscape(subtitle)}</p>
-        <dl class="detail-list detail-card-grid"><div><dt>${t("spool.remaining")}</dt><dd>${formatWeight(spool.remaining_weight)} · ${formatNumber(spool.percent, spool.percent % 1 ? 1 : 0)} %</dd></div><div><dt>${t("spool.location")}</dt><dd>${captureEscape(effectiveLocation(spool))}</dd></div><div><dt>${t("spool.carrier")}</dt><dd>${captureEscape(spool.carrier_type)}</dd></div><div><dt>${t("capture.assignment")}</dt><dd>${captureEscape(friendlyTray(spool.active_tray))}</dd></div></dl>
+        <dl class="detail-list detail-card-grid"><div><dt>${t("spool.remaining")}</dt><dd>${formatWeight(spool.remaining_weight)} · ${formatNumber(spool.percent, spool.percent % 1 ? 1 : 0)} %</dd></div><div><dt>${t("spool.location")}</dt><dd>${captureEscape(effectiveLocation(spool))}</dd></div><div><dt>${t("spool.carrier")}</dt><dd>${captureEscape(localizedCarrier(spool.carrier_type))}</dd></div><div><dt>${t("capture.assignment")}</dt><dd>${captureEscape(friendlyTray(spool.active_tray))}</dd></div></dl>
         <div class="dialog-actions spool-primary-actions"><button class="primary-button" type="button" data-dialog-add-spool="${captureEscape(spool.filament_id)}">${t("capture.add_spool")}</button><button class="secondary-button" type="button" data-dialog-add-color="${captureEscape(spool.filament_id)}" data-dialog-add-color-refill="${spool.is_refill ? "true" : "false"}" data-dialog-add-color-kind="${captureEscape(physicalKindForSpool(spool))}">${captureEscape(localText("＋ Andere Farbe", "＋ Other color"))}</button><button class="primary-button violet-button" type="button" data-dialog-add-refill="${captureEscape(spool.filament_id)}">${t("capture.add_refill")}</button></div>
         ${maintenancePanelMarkup(spool)}
         ${additionalRows.length ? `<details class="spool-extra-information"><summary>${captureEscape(localText("Zusatzinformationen", "Additional information"))}</summary><dl>${additionalRows.map(([label, value]) => `<div><dt>${captureEscape(label)}</dt><dd>${captureEscape(value)}</dd></div>`).join("")}</dl></details>` : ""}
@@ -1957,7 +1894,12 @@ function bindCaptureEvents() {
   if (captureState.initialized) return;
   captureState.initialized = true;
   document.getElementById("capture-unit-list").replaceChildren();
-  createUnitRow();
+  const ensureInitialCaptureUnit = () => {
+    const list = document.getElementById("capture-unit-list");
+    if (list && !list.children.length) createUnitRow();
+  };
+  if (window.RPTM_LANGUAGE_READY) ensureInitialCaptureUnit();
+  else document.addEventListener("rptm:language-ready", ensureInitialCaptureUnit, { once: true });
 
   document.querySelectorAll("[data-capture-next]").forEach((button) => button.addEventListener("click", () => {
     if (validatePanel(captureState.step)) setCaptureStep(captureState.step + 1);
@@ -1968,7 +1910,7 @@ function bindCaptureEvents() {
     if (target < captureState.step || (target === 2 && validatePanel(1))) setCaptureStep(target);
   }));
   document.getElementById("add-capture-unit").addEventListener("click", () => createUnitRow());
-  document.getElementById("build-new-preview").addEventListener("click", buildNewCapturePreview);
+  document.getElementById("save-new-capture").addEventListener("click", saveNewCapture);
 
   document.getElementById("capture-material").addEventListener("change", toggleCustomMaterial);
   document.getElementById("capture-vendor-select").addEventListener("change", (event) => {
@@ -2035,8 +1977,8 @@ function bindCaptureEvents() {
   ["add-spool-location", "add-refill-location"].forEach((id) => {
     document.getElementById(id)?.addEventListener("change", (event) => toggleCustomLocation(event.target));
   });
-  document.getElementById("add-spool-form").addEventListener("submit", (event) => { event.preventDefault(); submitExistingPreview(event.currentTarget, "add_spool", "add-spool-preview"); });
-  document.getElementById("add-refill-form").addEventListener("submit", (event) => { event.preventDefault(); submitExistingPreview(event.currentTarget, "add_refill", "add-refill-preview"); });
+  document.getElementById("add-spool-form").addEventListener("submit", (event) => { event.preventDefault(); submitExistingCapture(event.currentTarget, "add_spool"); });
+  document.getElementById("add-refill-form").addEventListener("submit", (event) => { event.preventDefault(); submitExistingCapture(event.currentTarget, "add_refill"); });
 
   document.addEventListener("change", (event) => {
     const maintenanceKind = event.target.closest("[data-maintenance-kind]");
@@ -2047,20 +1989,10 @@ function bindCaptureEvents() {
     if (maintenanceSource) clearMaintenancePreview(maintenanceSource.closest("[data-maintenance-panel]"));
     const maintenanceRemainingMode = event.target.closest("[data-maintenance-remaining-mode]");
     if (maintenanceRemainingMode) updateMaintenanceRemainingFields(maintenanceRemainingMode.closest("[data-maintenance-panel]"));
-    const maintenanceConfirm = event.target.closest("[data-maintenance-confirm]");
-    if (maintenanceConfirm) {
-      const button = maintenanceConfirm.closest(".write-gate")?.querySelector("[data-maintenance-execute]");
-      if (button) button.disabled = !maintenanceConfirm.checked;
-    }
     const lifecycleConfirm = event.target.closest("[data-lifecycle-confirm]");
     if (lifecycleConfirm) {
       const button = lifecycleConfirm.closest(".write-gate")?.querySelector("[data-lifecycle-execute]");
       if (button) button.disabled = !lifecycleConfirm.checked;
-    }
-    const filamentChangeConfirm = event.target.closest("[data-filament-change-confirm]");
-    if (filamentChangeConfirm) {
-      const button = filamentChangeConfirm.closest(".write-gate")?.querySelector("[data-filament-change-execute]");
-      if (button) button.disabled = !filamentChangeConfirm.checked;
     }
     const filamentChangeLine = event.target.closest("[data-filament-change-line]");
     if (filamentChangeLine) populateCorrectionColors(filamentChangeLine.closest("[data-filament-change-panel]"));
@@ -2068,11 +2000,6 @@ function bindCaptureEvents() {
     if (filamentChangeColor) toggleCorrectionNewColor(filamentChangeColor.closest("[data-filament-change-panel]"));
     const filamentChangeMode = event.target.closest("[data-filament-change-mode]");
     if (filamentChangeMode) toggleCorrectionNewColor(filamentChangeMode.closest("[data-filament-change-panel]"));
-    const checkbox = event.target.closest("[data-write-confirm]");
-    if (!checkbox) return;
-    const gate = checkbox.closest(".write-gate");
-    const button = gate?.querySelector("[data-execute-preview]");
-    if (button) button.disabled = !checkbox.checked;
   });
 
   document.addEventListener("input", (event) => {
@@ -2188,16 +2115,6 @@ function bindCaptureEvents() {
     const maintenanceExecute = event.target.closest("[data-maintenance-execute]");
     if (maintenanceExecute) {
       executeMaintenancePreview(maintenanceExecute);
-      return;
-    }
-    const extraFieldsButton = event.target.closest("[data-enable-extra-fields]");
-    if (extraFieldsButton) {
-      enableMissingExtraFields(extraFieldsButton);
-      return;
-    }
-    const executeButton = event.target.closest("[data-execute-preview]");
-    if (executeButton) {
-      executeCapturePreview(executeButton);
       return;
     }
     const copyLink = event.target.closest("[data-copy-spool-link]");

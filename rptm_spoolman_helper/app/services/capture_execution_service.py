@@ -183,6 +183,20 @@ class CaptureExecutionService:
             field_match = cls._FIELD_PATH_PATTERN.fullmatch(path)
             assignment_match = cls._VIRTUAL_ASSIGNMENT_PATH_PATTERN.fullmatch(path)
 
+            if path == "/api/v1/setting/locations":
+                if (
+                    method != "POST"
+                    or not isinstance(payload, list)
+                    or not payload
+                    or any(not isinstance(item, str) or not item.strip() for item in payload)
+                    or vendor_ref_available
+                    or created_filament_refs
+                    or spool_count
+                    or result_ref
+                ):
+                    return False
+                continue
+
             if assignment_match:
                 ref = assignment_match.group(1)
                 if method != "PATCH" or ref not in created_spool_refs or ref in assigned_spool_refs:

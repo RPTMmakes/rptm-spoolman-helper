@@ -589,7 +589,10 @@ async def spoolman_capture_preview(
         preview = build_capture_preview(
             request,
             catalog,
-            auto_manage_extra_fields=preferences.auto_manage_extra_fields,
+            # Required Helper metadata is an implementation detail in LIVE.
+            # Prepare missing fields/choice values automatically instead of
+            # exposing an extra review/enable step in the normal capture UI.
+            auto_manage_extra_fields=True,
             create_missing_locations=preferences.location_create_missing,
         )
         preview = await virtual_location_assignment_service.apply(

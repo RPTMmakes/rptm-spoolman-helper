@@ -97,6 +97,56 @@ function slotDotMarkup(spool, title = t("common.free")) {
   return `<span class="slot-dot is-occupied${darkClass}" style="--slot:#${color}" title="${escapeText(label)}" aria-label="${escapeText(label)}"></span>`;
 }
 
+function localizedFinish(value) {
+  const raw = String(value || "Normal").trim() || "Normal";
+  const key = {
+    "Normal": "capture.finish_normal",
+    "Matt": "capture.finish_matt",
+    "Matte": "capture.finish_matt",
+    "Silk": "capture.finish_silk",
+    "Glänzend": "capture.finish_glossy",
+    "Glaenzend": "capture.finish_glossy",
+    "Glossy": "capture.finish_glossy",
+    "Transparent": "capture.finish_transparent",
+    "Glow": "capture.finish_glow",
+    "Wood": "capture.finish_wood",
+    "Marble": "capture.finish_marble",
+    "Metallic": "capture.finish_metallic",
+    "Dual-Colour": "capture.finish_dual_colour",
+    "Dual-Color": "capture.finish_dual_colour",
+    "Special": "capture.finish_special",
+  }[raw];
+  return key ? t(key) : raw;
+}
+
+function localizedCarrier(value) {
+  const raw = String(value || "").trim();
+  if (!raw || raw.toLocaleLowerCase("de-DE") === "nicht hinterlegt") return t("common.not_recorded");
+  return raw;
+}
+
+function localizedSpoolForm(value) {
+  const raw = String(value || "").trim();
+  const key = {
+    "Originalspule": "capture.original_spool",
+    "Original spool": "capture.original_spool",
+    "Refill auf Träger": "capture.refill_on_carrier",
+    "Refill on carrier": "capture.refill_on_carrier",
+    "Ungeöffnetes Refill": "capture.unopened_refill",
+    "Unopened refill": "capture.unopened_refill",
+    "Umgespulte Rolle": "capture.respooled_roll",
+    "Respooled roll": "capture.respooled_roll",
+  }[raw];
+  return key ? t(key) : raw;
+}
+
+function localizedWeightSource(value) {
+  const raw = String(value || "").trim();
+  if (["Gemessen", "Measured", "measured"].includes(raw)) return t("common.measured");
+  if (["Geschätzt", "Geschaetzt", "Estimated", "estimated"].includes(raw)) return t("common.estimated");
+  return raw;
+}
+
 function formatNumber(value, digits = 0) {
   return Number(value || 0).toLocaleString(window.RPTM_I18N_META?.language === "en" ? "en-US" : "de-DE", {
     minimumFractionDigits: digits,
@@ -380,7 +430,7 @@ function spoolVisualSvg(spool, compact = false) {
   </svg>`;
 }
 function spoolCard(spool) {
-  const material = [spool.material, spool.material_variant, spool.finish !== "Normal" ? spool.finish : ""].filter(Boolean).join(" · ");
+  const material = [spool.material, spool.material_variant, spool.finish !== "Normal" ? localizedFinish(spool.finish) : ""].filter(Boolean).join(" · ");
   const statusClass = `fill-${spool.stock_status}`;
   const badges = [
     spool.archived ? `<span class="badge archived">${escapeText(window.RPTM_I18N_META?.language === "en" ? "Archived" : "Archiviert")}</span>` : "",
@@ -403,7 +453,7 @@ function spoolCard(spool) {
     <div class="spool-card-main"><div class="spool-visual">${spoolVisualSvg(spool)}</div><div class="spool-title"><div class="spool-vendor">${escapeText(spool.vendor_name)}</div><h3>${escapeText(spool.filament_name)}</h3><div class="spool-sub">${escapeText(material || "–")}</div></div></div>
     <div class="assignment-line">${escapeText(friendlyTray(spool.active_tray))}</div>
     <div class="spool-progress"><div class="progress-head"><span>${t("spool.remaining")}</span><strong class="${statusClass}">${formatWeight(spool.remaining_weight)} / ${formatWeight(spool.initial_weight)} · ${formatNumber(percent, percent % 1 ? 1 : 0)} %</strong></div><div class="progress-track"><div class="progress-fill" style="--spool-color:#${safeColor(spool.color_hex)};width:${percent}%"></div></div></div>
-    <div class="spool-meta"><div class="meta-chip"><span>${t("spool.location")}</span><strong>${escapeText(effectiveLocation(spool))}</strong></div><div class="meta-chip"><span>${t("spool.carrier")}</span><strong>${escapeText(spool.carrier_type)}</strong></div></div>
+    <div class="spool-meta"><div class="meta-chip"><span>${t("spool.location")}</span><strong>${escapeText(effectiveLocation(spool))}</strong></div><div class="meta-chip"><span>${t("spool.carrier")}</span><strong>${escapeText(localizedCarrier(spool.carrier_type))}</strong></div></div>
     ${metadataAttentionLabel(spool) ? `<div class="spool-data-hint" role="note">${escapeText(metadataAttentionLabel(spool))}</div>` : ""}`;
   return article;
 }
@@ -412,7 +462,7 @@ function spoolTable(spools) {
   if (!spools.length) return `<div class="empty-state">${t("spool.no_spools")}</div>`;
   const rows = spools.map((spool) => {
     const material = [spool.material, spool.material_variant].filter(Boolean).join(" · ");
-    return `<tr data-spool-id="${escapeText(spool.id)}"${spool.archived ? ' class="is-archived"' : ""} tabindex="0"><td><div class="list-spool"><div class="list-spool-visual">${spoolVisualSvg(spool, true)}</div><div><strong>#${escapeText(spool.id)} · ${escapeText(spool.filament_name)} ${metadataAttentionBadge(spool)}</strong><small>${escapeText(spool.vendor_name)}</small></div></div></td><td>${escapeText(material || "–")}</td><td>${escapeText(spool.finish || "Normal")}</td><td><strong class="fill-${spool.stock_status}">${formatWeight(spool.remaining_weight)} · ${formatNumber(spool.percent, spool.percent % 1 ? 1 : 0)} %</strong></td><td>${escapeText(effectiveLocation(spool))}</td><td>${escapeText(spool.carrier_type)}</td><td>${escapeText(friendlyTray(spool.active_tray))}</td></tr>`;
+    return `<tr data-spool-id="${escapeText(spool.id)}"${spool.archived ? ' class="is-archived"' : ""} tabindex="0"><td><div class="list-spool"><div class="list-spool-visual">${spoolVisualSvg(spool, true)}</div><div><strong>#${escapeText(spool.id)} · ${escapeText(spool.filament_name)} ${metadataAttentionBadge(spool)}</strong><small>${escapeText(spool.vendor_name)}</small></div></div></td><td>${escapeText(material || "–")}</td><td>${escapeText(localizedFinish(spool.finish || "Normal"))}</td><td><strong class="fill-${spool.stock_status}">${formatWeight(spool.remaining_weight)} · ${formatNumber(spool.percent, spool.percent % 1 ? 1 : 0)} %</strong></td><td>${escapeText(effectiveLocation(spool))}</td><td>${escapeText(localizedCarrier(spool.carrier_type))}</td><td>${escapeText(friendlyTray(spool.active_tray))}</td></tr>`;
   }).join("");
   return `<table class="spool-table"><thead><tr><th>${t("spool.table.spool")}</th><th>${t("spool.table.material")}</th><th>${t("spool.table.finish")}</th><th>${t("spool.table.remaining")}</th><th>${t("spool.table.location")}</th><th>${t("spool.table.carrier")}</th><th>${t("spool.table.printer_slot")}</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
@@ -470,7 +520,7 @@ function filterTemplate(scope) {
     ${lifecycleEnabled ? `<div class="lifecycle-filter"><span>${escapeText(window.RPTM_I18N_META?.language === "en" ? "Status" : "Status")}</span><input type="hidden" data-filter="lifecycle" value="active"><div class="status-segmented" role="group" aria-label="${escapeText(window.RPTM_I18N_META?.language === "en" ? "Spool status" : "Spulenstatus")}"><button type="button" data-lifecycle-value="active" class="active">${escapeText(window.RPTM_I18N_META?.language === "en" ? "Active" : "Aktiv")}</button><button type="button" data-lifecycle-value="archived">${escapeText(window.RPTM_I18N_META?.language === "en" ? "Archived" : "Archiviert")}</button><button type="button" data-lifecycle-value="all">${t("common.all")}</button></div></div>` : ""}
     <div class="filter-more">
       <label><span>${t("filter.subtype")}</span><select data-filter="subtype">${options(uniqueValues(state.spools, "material_variant"), t("common.all"))}</select></label>
-      <label><span>${t("filter.finish")}</span><select data-filter="finish">${options(uniqueValues(state.spools, "finish"), t("common.all"))}</select></label>
+      <label><span>${t("filter.finish")}</span><select data-filter="finish">${optionRows(uniqueValues(state.spools, "finish").map((value) => ({ value, label: localizedFinish(value) })), t("common.all"))}</select></label>
       <label><span>${t("filter.carrier")}</span><select data-filter="carrier">${options(uniqueValues(state.spools, "carrier_type"), t("common.all"))}</select></label>
       <label><span>${t("filter.assignment")}</span><select data-filter="assignment"><option value="">${t("common.all")}</option><option value="assigned">${t("filter.assigned")}</option><option value="stock">${t("filter.stock")}</option><option value="refill">${t("filter.refill")}</option><option value="normal">${t("filter.normal")}</option><option value="attention">${t("filter.needs_attention")}</option></select></label>
       <label><span>${t("filter.fill")}</span><select data-filter="fill"><option value="">${t("common.all")}</option><option value="empty">${t("fill.empty")} · 0 %</option><option value="critical">${t("fill.critical")} · 1–9 %</option><option value="low">${t("fill.low")} · 10–24 %</option><option value="medium">${t("fill.medium")} · 25–49 %</option><option value="good">${t("fill.good")} · 50–100 %</option></select></label>
@@ -994,13 +1044,12 @@ function renderAssignmentPreview(preview) {
   }
   const rows = preview.operations.map((operation, index) => `<tr><td>${index + 1}</td><td>${escapeText(operation.action === "assign" ? t("printer.assign") : t("printer.unassign"))}</td><td>#${operation.spool_id} · ${escapeText(operation.spool_label)}</td><td>${escapeText(t("capture.not_executed"))}</td></tr>`).join("");
   const gate = preview.write_enabled
-    ? `<section class="write-gate is-enabled"><label class="write-confirm"><input type="checkbox" data-assignment-write-confirm><span>${escapeText(t("printer.confirm_assignment"))}</span></label><button class="primary-button" data-execute-assignment="${escapeText(preview.preview_id)}" disabled type="button">${escapeText(t("printer.execute_assignment"))}</button></section>`
+    ? `<section class="write-gate is-enabled"><button class="primary-button" data-execute-assignment="${escapeText(preview.preview_id)}" type="button">${escapeText(t("printer.execute_assignment"))}</button></section>`
     : `<section class="write-gate is-disabled"><strong>${escapeText(t("capture.write_disabled_config"))}</strong></section>`;
   target.innerHTML = `<section class="preview-operations"><header><div><h3>${escapeText(t("printer.assignment_preview"))}</h3><p>${escapeText(assignmentTargetLabel(preview.target))}</p></div><span class="preview-safety-badge">PATCH · ${preview.planned_operations}</span></header><div class="table-wrap"><table><thead><tr><th>#</th><th>${escapeText(t("capture.action"))}</th><th>${escapeText(t("common.spool"))}</th><th>${escapeText(t("capture.status"))}</th></tr></thead><tbody>${rows}</tbody></table></div></section>${gate}`;
 }
 
 async function executeAssignment(button) {
-  if (!window.confirm(t("printer.final_assignment_confirmation"))) return;
   button.disabled = true;
   try {
     const response = await fetch(apiUrl("spoolman/assignments/execute"), {
@@ -1105,8 +1154,39 @@ function switchPrinterView(view) {
 
 function parseLogLine(line) {
   const raw = String(line ?? "");
-  const match = raw.match(/^\s*(?:\[?([^\]]{8,32})\]?\s+)?(?:\[?(TRACE|DEBUG|INFO|NOTICE|WARN|WARNING|ERROR|CRITICAL|FATAL)\]?[:\s-]+)?(.*)$/i);
-  return { raw, timestamp: match?.[1] || "", level: String(match?.[2] || "LOG").toUpperCase(), message: match?.[3] || raw };
+  let rest = raw.trim();
+  let timestamp = "";
+  let level = "LOG";
+
+  const timestampMatch = rest.match(/^(?:\[([^\]]*(?:\d{2}:\d{2}:\d{2}|\d{4}-\d{2}-\d{2})[^\]]*)\]|((?:\d{4}-\d{2}-\d{2}[ T])?\d{2}:\d{2}:\d{2}(?:[.,]\d+)?))\s*/);
+  if (timestampMatch) {
+    timestamp = timestampMatch[1] || timestampMatch[2] || "";
+    rest = rest.slice(timestampMatch[0].length);
+  }
+
+  const levelMatch = rest.match(/^\[?(TRACE|DEBUG|INFO|NOTICE|WARN|WARNING|ERROR|CRITICAL|FATAL)\]?[:\s-]+/i);
+  if (levelMatch) {
+    level = levelMatch[1].toUpperCase();
+    rest = rest.slice(levelMatch[0].length);
+  }
+
+  return { raw, timestamp, level, message: rest || raw };
+}
+
+function classifySyncLogLine(entry) {
+  const text = `${entry.level} ${entry.message}`.toLocaleLowerCase("en-US");
+  if (/(error|critical|fatal|exception|traceback|failed)/.test(text)) return { kind: "error", label: t("logs.type_error") };
+  if (/deducted\s+[\d.,]+g\s+from\s+spool/.test(text)) return { kind: "deduction", label: t("logs.type_deduction") };
+  if (/tray change/.test(text) && /(no spool is assigned|no spool assigned|not assigned|without (?:a )?spool|missing spool)/.test(text)) {
+    return { kind: "unassigned", label: t("logs.type_unassigned") };
+  }
+  if (/tray change/.test(text) && /(remains assigned|assigned to|spool #\d+.*assigned)/.test(text)) {
+    return { kind: "assignment", label: t("logs.type_assignment") };
+  }
+  if (/tray change/.test(text)) return { kind: "tray-change", label: t("logs.type_tray_change") };
+  if (/(warn|warning)/.test(text)) return { kind: "warning", label: t("logs.type_warning") };
+  if (/(connection check|status:\s*200|health check)/.test(text)) return { kind: "system", label: t("logs.type_system") };
+  return { kind: "default", label: entry.level === "LOG" ? t("logs.type_log") : entry.level };
 }
 
 async function loadSpoolmanSyncLogs() {
@@ -1119,7 +1199,11 @@ async function loadSpoolmanSyncLogs() {
     if (!data.available) { output.innerHTML = `<div class="empty-state">${escapeText(t("logs.not_found"))}</div>`; return; }
     const lines = String(data.logs || "").split(/\r?\n/).filter((line, index, all) => line.length || index < all.length - 1);
     if (!lines.length) { output.innerHTML = `<div class="empty-state">${escapeText(t("logs.empty"))}</div>`; return; }
-    output.innerHTML = `<div class="table-wrap log-table-wrap"><table class="sync-log-table"><thead><tr><th>${escapeText(window.RPTM_I18N_META?.language === "en" ? "Time" : "Zeit")}</th><th>Level</th><th>${escapeText(window.RPTM_I18N_META?.language === "en" ? "Original log line" : "Originale Logzeile")}</th></tr></thead><tbody>${lines.map((line) => { const entry = parseLogLine(line); return `<tr><td>${escapeText(entry.timestamp || "–")}</td><td><span class="log-level level-${escapeText(entry.level.toLowerCase())}">${escapeText(entry.level)}</span></td><td><code>${escapeText(entry.raw)}</code></td></tr>`; }).join("")}</tbody></table></div>`;
+    output.innerHTML = `<div class="sync-log-list">${lines.map((line) => {
+      const entry = parseLogLine(line);
+      const classification = classifySyncLogLine(entry);
+      return `<article class="sync-log-entry log-${escapeText(classification.kind)}"><div class="sync-log-meta"><span class="sync-log-event">${escapeText(classification.label)}</span>${entry.timestamp ? `<time>${escapeText(entry.timestamp)}</time>` : ""}</div><code>${escapeText(entry.raw)}</code></article>`;
+    }).join("")}</div>`;
   } catch (error) {
     output.innerHTML = `<div class="empty-state is-error">${escapeText(error.message)}</div>`;
     showToast(error.message, true);
@@ -1134,7 +1218,7 @@ function renderLocationCreatePreview(preview) {
     return;
   }
   const gate = preview.write_enabled
-    ? `<section class="write-gate is-enabled"><label class="write-confirm"><input type="checkbox" data-location-create-confirm><span>${escapeText(t("location.confirm_create", { location: preview.location }))}</span></label><button class="primary-button" data-execute-location-create="${escapeText(preview.preview_id)}" disabled type="button">${escapeText(t("location.execute_create"))}</button></section>`
+    ? `<section class="write-gate is-enabled"><button class="primary-button" data-execute-location-create="${escapeText(preview.preview_id)}" type="button">${escapeText(t("location.execute_create"))}</button></section>`
     : `<section class="write-gate is-disabled"><strong>${escapeText(t("capture.write_disabled_config"))}</strong></section>`;
   target.innerHTML = `<section class="preview-operations"><header><div><h3>${escapeText(t("location.create_preview_title"))}</h3><p>${escapeText(preview.location)}</p></div><span class="preview-safety-badge">POST · 1</span></header><div class="technical-payload"><code>/api/v1/setting/locations</code></div></section>${gate}`;
 }
@@ -1231,7 +1315,7 @@ function currentLocationPreferences() {
     location_mode: "printer_ams",
     location_write_enabled: false,
     location_create_missing: true,
-    auto_manage_extra_fields: false,
+    auto_manage_extra_fields: true,
     qr_base_url: "",
     virtual_location_mappings: {},
     location_mappings: {},
@@ -1318,15 +1402,13 @@ function renderLocationSettings() {
   const mode = document.getElementById("location-mode");
   const writeBack = document.getElementById("location-write-enabled");
   const createMissing = document.getElementById("location-create-missing");
-  const autoFields = document.getElementById("auto-manage-extra-fields");
   const list = document.getElementById("location-mapping-list");
-  if (!mode || !writeBack || !createMissing || !autoFields || !list || !state.catalog) return;
+  if (!mode || !writeBack || !createMissing || !list || !state.catalog) return;
   const preferences = currentLocationPreferences();
   renderQrSettings(preferences);
   mode.value = preferences.location_mode || "printer_ams";
   writeBack.checked = Boolean(preferences.location_write_enabled);
   createMissing.checked = preferences.location_create_missing !== false;
-  autoFields.checked = preferences.auto_manage_extra_fields === true;
   syncLocationWriteControls();
   const requirementTarget = document.getElementById("extra-field-status");
   const requirements = state.catalog?.extra_field_requirements || {};
@@ -1382,7 +1464,7 @@ function collectLocationPreferences() {
     location_mode: document.getElementById("location-mode")?.value || "printer_ams",
     location_write_enabled: Boolean(document.getElementById("location-write-enabled")?.checked),
     location_create_missing: Boolean(document.getElementById("location-create-missing")?.checked),
-    auto_manage_extra_fields: Boolean(document.getElementById("auto-manage-extra-fields")?.checked),
+    auto_manage_extra_fields: true,
     qr_base_url: String(document.getElementById("qr-base-url")?.value || "").trim(),
     virtual_location_mappings: { ...(currentLocationPreferences().virtual_location_mappings || {}) },
     location_mappings: mappings,
@@ -1438,7 +1520,7 @@ function renderLocationSyncPreview(preview) {
   } else if (!preview.location_write_enabled) {
     gate = `<section class="write-gate is-disabled"><div><strong>${escapeText(t("capture.write_gate_title"))}</strong><p>${escapeText(t("location.write_back_disabled"))}</p></div></section>`;
   } else {
-    gate = `<section class="write-gate is-enabled"><label class="write-confirm"><input type="checkbox" data-location-write-confirm><span>${escapeText(t("location.confirm_write"))}</span></label><button class="primary-button" data-execute-location-sync="${escapeText(preview.preview_id)}" disabled type="button">${escapeText(t("location.execute_sync"))}</button></section>`;
+    gate = `<section class="write-gate is-enabled"><button class="primary-button" data-execute-location-sync="${escapeText(preview.preview_id)}" type="button">${escapeText(t("location.execute_sync"))}</button></section>`;
   }
   target.innerHTML = `<section class="preview-operations"><header><div><h3>${escapeText(t("location.preview_title"))}</h3><p>${escapeText(t("location.preview_description"))}</p></div><span class="preview-safety-badge">${preview.location_setting_operation ? "POST + " : ""}PATCH · ${preview.planned_operations}</span></header><div class="table-wrap"><table><thead><tr><th>#</th><th>${escapeText(t("common.spool"))}</th><th>${escapeText(t("location.current"))}</th><th>${escapeText(t("location.target"))}</th><th>${escapeText(t("capture.status"))}</th></tr></thead><tbody>${rows}</tbody></table></div></section>${gate}`;
 }
@@ -1458,7 +1540,6 @@ async function previewLocationSync() {
 }
 
 async function executeLocationSync(button) {
-  if (!window.confirm(t("location.final_confirmation"))) return;
   button.disabled = true;
   try {
     const response = await fetch(apiUrl("spoolman/location-sync/execute"), {
@@ -1585,26 +1666,6 @@ async function loadRuntime() {
   document.getElementById("setting-helper-version").textContent = health.version || state.settings.version;
   document.getElementById("setting-access-mode").textContent = state.settings.ingress ? "Home Assistant Ingress" : t("runtime.direct");
   document.getElementById("setting-spoolman-url").textContent = state.settings.spoolman_url;
-  const writeMode = document.getElementById("setting-write-mode");
-  if (writeMode) {
-    writeMode.textContent = state.settings.write_enabled ? t("capture.write_mode_on") : t("capture.write_mode_off");
-    writeMode.className = state.settings.write_enabled ? "fill-good" : "fill-critical";
-  }
-  const executed = document.getElementById("setting-executed-operations");
-  if (executed) executed.textContent = Number(state.settings.executed_operations || 0);
-  const maintenanceExecuted = document.getElementById("setting-maintenance-operations");
-  if (maintenanceExecuted) maintenanceExecuted.textContent = Number(state.settings.maintenance_executed_operations || 0);
-  const locationExecuted = document.getElementById("setting-location-operations");
-  if (locationExecuted) locationExecuted.textContent = Number(state.settings.location_executed_operations || 0);
-  const assignmentExecuted = document.getElementById("setting-assignment-operations");
-  if (assignmentExecuted) assignmentExecuted.textContent = Number(state.settings.assignment_executed_operations || 0);
-  const locationCatalogExecuted = document.getElementById("setting-location-catalog-operations");
-  if (locationCatalogExecuted) locationCatalogExecuted.textContent = Number(state.settings.location_catalog_executed_operations || 0);
-  const refillWriteMode = document.getElementById("refill-write-mode");
-  if (refillWriteMode) {
-    refillWriteMode.textContent = state.settings.write_enabled ? t("capture.write_mode_on") : t("capture.write_mode_off");
-    refillWriteMode.className = state.settings.write_enabled ? "fill-good" : "fill-critical";
-  }
   document.getElementById("open-spoolman").href = state.settings.spoolman_url;
   await loadSpoolmanSyncLinks();
 }
@@ -1700,14 +1761,8 @@ function bindEvents() {
   });
 
   document.addEventListener("change", (event) => {
-    const syncCheckbox = event.target.closest("[data-location-write-confirm]");
-    if (syncCheckbox) syncCheckbox.closest(".write-gate")?.querySelector("[data-execute-location-sync]")?.toggleAttribute("disabled", !syncCheckbox.checked);
 
-    const assignmentCheckbox = event.target.closest("[data-assignment-write-confirm]");
-    if (assignmentCheckbox) assignmentCheckbox.closest(".write-gate")?.querySelector("[data-execute-assignment]")?.toggleAttribute("disabled", !assignmentCheckbox.checked);
 
-    const locationCreateCheckbox = event.target.closest("[data-location-create-confirm]");
-    if (locationCreateCheckbox) locationCreateCheckbox.closest(".write-gate")?.querySelector("[data-execute-location-create]")?.toggleAttribute("disabled", !locationCreateCheckbox.checked);
   });
 
   document.addEventListener("input", (event) => {
@@ -1871,15 +1926,9 @@ async function applyLanguage(language, { persist = true, rerender = true } = {})
 }
 
 async function setLanguage(language) {
-  const menu = document.getElementById("language-switch-menu");
-  try {
-    await applyLanguage(language);
-    if (menu) menu.hidden = true;
-    document.getElementById("language-switch-button")?.setAttribute("aria-expanded", "false");
-  } catch (error) {
-    console.error(error);
-    showToast(error.message, true);
-  }
+  const lang = language === "en" ? "en" : "de";
+  localStorage.setItem("rptm.language", lang);
+  window.location.reload();
 }
 
 async function initializeLanguageSwitch() {
@@ -1907,6 +1956,8 @@ async function initializeLanguageSwitch() {
 async function start() {
   bindEvents();
   await initializeLanguageSwitch();
+  window.RPTM_LANGUAGE_READY = true;
+  document.dispatchEvent(new CustomEvent("rptm:language-ready"));
   handleRoute();
   try {
     await loadRuntime();

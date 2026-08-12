@@ -1,16 +1,50 @@
 # RPTM Spoolman Helper
 
-RPTM Spoolman Helper is a Home Assistant app for managing Spoolman inventory without exposing Spoolman's internal filament/spool model in everyday workflows.
+RPTM Spoolman Helper is a Home Assistant companion app for Spoolman that focuses on the everyday workflow around product lines, colors and physical spools/refills while keeping Spoolman as the inventory source of truth.
 
 **Stable version: `1.0.0`**
+
+## Why this project exists
+
+RPTM Spoolman Helper started from a simple problem: I liked Spoolman as the
+inventory backend, but I wanted a different workflow for actually adding and
+managing filament in everyday use.
+
+Instead of thinking primarily in Spoolman's internal filament and spool records,
+the Helper follows the way I naturally organize filament:
+
+**product line → color → physical spool or refill**
+
+The goal is not to replace Spoolman. It is to provide a focused companion
+interface for faster capture, corrections, refill handling, QR workflows and
+SpoolmanSync assignments while keeping Spoolman as the source of truth.
+
+## Preview
+
+### Guided capture
+
+The two-step capture flow starts with the shared product-line data and then adds one or more colors and physical spools/refills.
+
+![Product-line capture in RPTM Spoolman Helper](screenshots/capture-product-line.png)
+
+![Colors and physical units in RPTM Spoolman Helper](screenshots/capture-colors-units.png)
+
+### Dashboard
+
+![RPTM Spoolman Helper dashboard](screenshots/dashboard.png)
+
+### Refills and respooled rolls
+
+![Refill and respooled-roll workflow in RPTM Spoolman Helper](screenshots/refills.png)
 
 ## Highlights
 
 - Guided **product line → color → physical spool/refill** workflows
+- Two-step new-product capture with direct saving to Spoolman
 - Add another spool of the same color or derive one or more new colors from an existing product line
 - Per-spool purchase price, carrier/tare weight, partial stock and location handling
 - Correct a spool's filament/color assignment without recreating the physical spool
-- Archive, restore or deliberately delete spools with guarded previews and read-back checks
+- Archive, restore or deliberately delete spools; permanent deletion keeps an explicit confirmation
 - Separate spool and refill views with search, filters, sorting and card/list layouts
 - SpoolmanSync dashboard for real AMS units, external spool positions and virtual locations
 - Assign/unassign spools to real, external and virtual SpoolmanSync slots while keeping the native location consistent
@@ -56,11 +90,10 @@ If you do not need compact direct QR links, disable/change the published port in
 | `spoolman_url` | `http://homeassistant.local:7912` | Spoolman base URL; change for your setup |
 | `spoolman_timeout` | `8` | HTTP timeout in seconds |
 | `log_level` | `info` | App log verbosity |
-| `write_enabled` | `true` | Enables controlled write workflows; destructive/sensitive actions still require preview and confirmation |
 
 ## Safety model
 
-The Helper does not expose arbitrary generic Spoolman writes. Supported write operations are server-side allowlisted and use explicit preview/confirmation flows. Critical operations are read back from Spoolman after execution. Assigned spools are protected against archive/delete until their SpoolmanSync assignment is cleared.
+Normal capture and maintenance actions are presented as normal application actions rather than API test steps. Before a write is sent, the backend still validates the requested operation against the Helper's supported server-side allowlist. Critical changes are read back from Spoolman after execution. Assigned spools are protected against archive/delete until their SpoolmanSync assignment is cleared, and permanent deletion requires an additional explicit confirmation.
 
 ## Stable and development channels
 
@@ -70,6 +103,34 @@ For local development via the Home Assistant Samba app, use the current `local_a
 
 After `1.0.0`, new work starts at `1.0.1-dev.N` and is promoted to LIVE only after testing.
 
+## Upstream projects and integrations
+
+RPTM Spoolman Helper is an independent companion application and is not a fork
+of Spoolman or SpoolmanSync. Their source code is not bundled with this project.
+
+- [Spoolman](https://github.com/Donkie/Spoolman) by Daniel Hultgren is used as
+  the inventory backend. RPTM Spoolman Helper communicates with Spoolman
+  through its REST API. Spoolman is licensed under the MIT License.
+- [SpoolmanSync](https://github.com/gibz104/SpoolmanSync) is an optional
+  integration used for printer, AMS/CFS and spool-assignment information.
+  RPTM Spoolman Helper communicates with SpoolmanSync through its HTTP API.
+  SpoolmanSync is licensed under the MIT License.
+
+Spoolman and SpoolmanSync are independent projects. RPTM Spoolman Helper is
+not affiliated with or endorsed by their respective maintainers.
+
+## Development note
+
+RPTM Spoolman Helper was designed, directed, tested and maintained by RPTM.Makes
+with substantial AI-assisted development support.
+
+AI tools were used during implementation, debugging, documentation and the
+creation of selected project artwork. The maintainer reviewed and tested the
+released functionality and remains responsible for the published project.
+
+See `ASSET-LICENSES.md` for details about project artwork and branding.
+
 ## License
 
-The source code is released under the MIT License. RPTM.Makes branding and project artwork are documented separately in `ASSET-LICENSES.md`.
+The source code is released under the MIT License. RPTM.Makes branding and
+project artwork are documented separately in `ASSET-LICENSES.md`.

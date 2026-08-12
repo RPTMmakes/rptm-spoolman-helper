@@ -10,16 +10,20 @@ def test_capture_wizard_and_existing_flows_are_present() -> None:
     assert 'id="new-capture-wizard"' in template
     assert 'id="add-spool-form"' in template
     assert 'id="add-refill-form"' in template
-    assert 'id="new-capture-preview"' in template
+    assert 'id="save-new-capture"' in template
+    assert 'data-capture-step-button="3"' not in template
+    assert 'id="new-capture-preview"' not in template
     assert "Nachkauf" in template
 
 
-def test_capture_frontend_uses_preview_then_controlled_execute_endpoint() -> None:
+def test_capture_frontend_keeps_validation_internal_and_saves_in_one_user_action() -> None:
     script = (APP_DIR / "static" / "js" / "capture.js").read_text(encoding="utf-8")
 
     assert 'apiUrl("spoolman/capture/preview")' in script
     assert 'apiUrl("spoolman/capture/execute")' in script
     assert 'confirmation: "WRITE_TO_SPOOLMAN"' in script
+    assert 'async function saveNewCapture()' in script
+    assert 'async function executeCapturePayload(payload)' in script
     assert 'window.confirm' in script
     assert 'apiUrl("spoolman/create")' not in script
     assert 'apiUrl("vendor")' not in script

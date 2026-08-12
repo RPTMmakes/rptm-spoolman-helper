@@ -41,7 +41,7 @@ class HelperPreferences(BaseModel):
     location_mode: LocationMode = "printer_ams"
     location_write_enabled: bool = False
     location_create_missing: bool = True
-    auto_manage_extra_fields: bool = False
+    auto_manage_extra_fields: bool = True
     qr_base_url: str = Field(default="", max_length=512)
     label_template: LabelTemplatePreferences = Field(default_factory=LabelTemplatePreferences)
     location_mappings: dict[str, str] = Field(default_factory=dict)

@@ -2,8 +2,8 @@ name: RPTM Spoolman Helper
 version: 1.0.0
 slug: rptm_spoolman_helper
 description: >-
-  Guided Spoolman management with product-line/color workflows,
-  QR deep links, labels and SpoolmanSync assignments.
+  Spoolman companion app with product-line/color workflows,
+  spool/refill management, QR labels and SpoolmanSync assignments.
 url: https://github.com/RPTMmakes/rptm-spoolman-helper
 stage: stable
 startup: application
@@ -36,10 +36,8 @@ options:
   log_level: info
   spoolman_url: http://homeassistant.local:7912
   spoolman_timeout: 8
-  write_enabled: true
 
 schema:
   log_level: list(trace|debug|info|notice|warning|error|fatal)
   spoolman_url: url
   spoolman_timeout: int(1,30)
-  write_enabled: bool
