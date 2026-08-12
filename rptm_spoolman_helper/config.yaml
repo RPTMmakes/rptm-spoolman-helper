@@ -1,0 +1,45 @@
+name: RPTM Spoolman Helper
+version: 1.0.0
+slug: rptm_spoolman_helper
+description: >-
+  Guided Spoolman management with product-line/color workflows,
+  QR deep links, labels and SpoolmanSync assignments.
+url: https://github.com/RPTMmakes/rptm-spoolman-helper
+stage: stable
+startup: application
+boot: auto
+init: false
+arch:
+  - amd64
+  - aarch64
+
+ingress: true
+ingress_port: 8765
+ingress_entry: /
+panel_icon: mdi:printer-3d
+panel_title: RPTM Spoolman Helper
+panel_admin: false
+hassio_api: true
+homeassistant_api: true
+hassio_role: manager
+
+webui: http://[HOST]:[PORT:8765]
+watchdog: http://[HOST]:[PORT:8765]/health
+
+ports:
+  8765/tcp: 8765
+ports_description:
+  8765/tcp: Direct LAN access used by compact QR/deep links
+
+
+options:
+  log_level: info
+  spoolman_url: http://homeassistant.local:7912
+  spoolman_timeout: 8
+  write_enabled: true
+
+schema:
+  log_level: list(trace|debug|info|notice|warning|error|fatal)
+  spoolman_url: url
+  spoolman_timeout: int(1,30)
+  write_enabled: bool

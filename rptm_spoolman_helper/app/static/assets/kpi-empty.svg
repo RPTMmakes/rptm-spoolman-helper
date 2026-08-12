@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none" data-asset="kpi-spool-v2" style="color:#FF5E70">
+  <defs>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".14"/><stop offset="1" stop-color="currentColor" stop-opacity=".035"/></linearGradient>
+  </defs>
+  <g filter="url(#glow)" stroke="currentColor" stroke-linejoin="round">
+    <path d="M19 31v31c0 7 13 12 29 12s29-5 29-12V31" fill="url(#shade)" stroke-width="2.2" opacity=".82"/>
+    <ellipse cx="48" cy="30" rx="29" ry="12" fill="#090d1a" fill-opacity=".72" stroke-width="2.4"/>
+    <ellipse cx="48" cy="62" rx="29" ry="12" fill="#090d1a" fill-opacity=".42" stroke-width="2.4"/>
+    <ellipse cx="48" cy="30" rx="18" ry="7.2" stroke-width="2" opacity=".95"/>
+    <ellipse cx="48" cy="62" rx="18" ry="7.2" stroke-width="2" opacity=".8"/>
+    <ellipse cx="48" cy="30" rx="8.5" ry="3.4" fill="#080b16" stroke-width="2"/>
+    <ellipse cx="48" cy="62" rx="8.5" ry="3.4" fill="#080b16" stroke-width="2"/>
+    <path d="M25 35v22M32 39v21M39 41v21M57 41v21M64 39v21M71 35v22" stroke-width="1.45" opacity=".72"/>
+    <path d="M23 47c5 4 14 6 25 6s20-2 25-6M22 55c6 4 15 6 26 6s20-2 26-6" stroke-width="1.25" opacity=".45"/>
+    <path d="M27 24c7-4 14-5 21-5 10 0 19 2 25 7" stroke="#fff" stroke-opacity=".3" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M25 22 72 70" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" opacity=".92"/>
+  </g>
+</svg>
