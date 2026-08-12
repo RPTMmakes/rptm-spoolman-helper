@@ -7,15 +7,24 @@ __pycache__/
 .venv/
 venv/
 
-# IDE
+# IDE / OS
 .idea/
 .vscode/
 *.iml
-
-# OS
 .DS_Store
 Thumbs.db
 
-# Runtime / local data
+# Local runtime / secrets
+.env
+.env.*
+!.env.example
 data/
 *.log
+*.bak
+*.tmp
+
+# Local development deployment files
+deploy-to-proxmox.ps1
+test-local.ps1
+PATCH-NOTES.txt
+rptm_spoolman_helper_dev/
