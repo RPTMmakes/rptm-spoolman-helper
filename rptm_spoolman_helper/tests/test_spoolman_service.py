@@ -159,3 +159,39 @@ def test_update_spool_metadata_allows_explicit_location_clear(monkeypatch) -> No
     assert captured["path"] == "spool/9"
     assert captured["payload"]["location"] is None
     assert result["location"] is None
+
+
+class FakeSupervisor:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def find_spoolman(self):
+        self.calls += 1
+        return {"slug": "a0d7b954_spoolman", "name": "Spoolman", "version": "1"}
+
+    async def get_addon_info(self, slug: str):
+        assert slug == "a0d7b954_spoolman"
+        return {"hostname": "a0d7b954-spoolman"}
+
+
+def test_homeassistant_local_backend_prefers_supervisor_internal_spoolman_dns() -> None:
+    supervisor = FakeSupervisor()
+    client = SpoolmanClient("http://homeassistant.local:7912", supervisor=supervisor)  # type: ignore[arg-type]
+
+    candidates = asyncio.run(client._candidate_base_urls())
+
+    assert candidates == [
+        "http://a0d7b954-spoolman:7912",
+        "http://homeassistant.local:7912",
+    ]
+    assert supervisor.calls == 1
+
+
+def test_explicit_spoolman_ip_does_not_trigger_supervisor_discovery() -> None:
+    supervisor = FakeSupervisor()
+    client = SpoolmanClient("http://192.168.178.73:7912", supervisor=supervisor)  # type: ignore[arg-type]
+
+    candidates = asyncio.run(client._candidate_base_urls())
+
+    assert candidates == ["http://192.168.178.73:7912"]
+    assert supervisor.calls == 0

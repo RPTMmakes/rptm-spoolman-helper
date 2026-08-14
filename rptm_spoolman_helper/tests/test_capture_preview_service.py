@@ -61,8 +61,8 @@ def test_new_product_line_preview_never_executes_writes() -> None:
 
     preview = build_capture_preview(request, CATALOG)
 
-    assert preview["preview_only"] is True
-    assert preview["write_enabled"] is False
+    assert "preview_only" not in preview
+    assert "write_enabled" not in preview
     assert preview["executed_operations"] == 0
     assert preview["totals"] == {
         "normal_spools": 2,

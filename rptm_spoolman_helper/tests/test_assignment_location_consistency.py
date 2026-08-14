@@ -19,7 +19,15 @@ def _neutral_printer_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         helper_settings_service,
         "load",
-        lambda: HelperPreferences(printer_aliases={SERIAL: "Test Printer"}),
+        lambda: HelperPreferences(
+            printer_aliases={SERIAL: "Test Printer"},
+            ams_aliases={f"{SERIAL}:ams:1": "AMS"},
+            sync_location_mappings={
+                f"{SERIAL}:ams:1": "Test Printer - AMS",
+                f"{SERIAL}:external": "Test Printer - External",
+            },
+            default_unassigned_location="UNSORTIERT",
+        ),
     )
 
 
@@ -28,6 +36,9 @@ class AssignmentClient:
 
     def __init__(self) -> None:
         self.payloads: list[tuple[int, dict]] = []
+
+    async def ensure_locations(self, locations: list[str]):
+        return {"status": "updated", "locations": list(locations)}
 
     async def update_spool_metadata(self, spool_id: int, payload: dict) -> dict:
         self.payloads.append((spool_id, copy.deepcopy(payload)))
@@ -63,12 +74,18 @@ def catalog() -> dict:
             "spool": [{"key": "active_tray", "field_type": "text"}],
             "filament": [],
         },
-        "configured_locations": ["UNSORTIERT", "Trockner"],
+        "configured_locations": [
+            "UNSORTIERT",
+            "Trockner",
+            "Test Printer - AMS",
+            "Test Printer - External",
+            "Filamentschrank Reihe 1",
+        ],
     }
 
 
 def test_move_writes_active_tray_and_location_together() -> None:
-    service = SpoolAssignmentService(client=AssignmentClient(), write_enabled=lambda: True)
+    service = SpoolAssignmentService(client=AssignmentClient())
     preview = service.build_preview(
         SpoolAssignmentPreviewRequest(
             printer_serial=SERIAL,
@@ -86,15 +103,15 @@ def test_move_writes_active_tray_and_location_together() -> None:
     assert clear["payload"]["location"] == "UNSORTIERT"
     assert assign["spool_id"] == 19
     assert json.loads(assign["payload"]["extra"]["active_tray"]) == f"P1S_{SERIAL}_AMS_1_tray_2"
-    assert assign["payload"]["location"] == "Test Printer - AMS 1 Tray 2"
+    assert assign["payload"]["location"] == "Test Printer - AMS"
 
 
 def test_stale_duplicate_active_tray_does_not_destroy_manual_location() -> None:
     data = catalog()
     data["spools"][1]["extra"]["active_tray"] = json.dumps(f"P1S_{SERIAL}_AMS_1_tray_2")
-    # The location still says Trockner, so this is a stale duplicate claim rather
-    # than a location that belongs to the AMS tray.
-    service = SpoolAssignmentService(client=AssignmentClient(), write_enabled=lambda: True)
+    # Clearing a duplicate slot claim always parks the displaced spool in the
+    # configured default location.
+    service = SpoolAssignmentService(client=AssignmentClient())
     preview = service.build_preview(
         SpoolAssignmentPreviewRequest(
             printer_serial=SERIAL,
@@ -108,12 +125,12 @@ def test_stale_duplicate_active_tray_does_not_destroy_manual_location() -> None:
 
     clear_stale = next(op for op in preview["operations"] if op["spool_id"] == 19)
     assert json.loads(clear_stale["payload"]["extra"]["active_tray"]) == ""
-    assert "location" not in clear_stale["payload"]
-    assert clear_stale["location_policy"] == "preserve_manual"
+    assert clear_stale["payload"]["location"] == "UNSORTIERT"
+    assert clear_stale["location_policy"] == "default_unassigned"
 
 
 def test_virtual_printer_uses_virtual_name_as_location() -> None:
-    service = SpoolAssignmentService(client=AssignmentClient(), write_enabled=lambda: True)
+    service = SpoolAssignmentService(client=AssignmentClient())
     preview = service.build_preview(
         SpoolAssignmentPreviewRequest(
             printer_serial="virtual_Trockner",
@@ -130,7 +147,7 @@ def test_virtual_printer_uses_virtual_name_as_location() -> None:
 
 
 def test_external_spool_uses_spoolmansync_location_format() -> None:
-    service = SpoolAssignmentService(client=AssignmentClient(), write_enabled=lambda: True)
+    service = SpoolAssignmentService(client=AssignmentClient())
     preview = service.build_preview(
         SpoolAssignmentPreviewRequest(
             printer_serial=SERIAL,
@@ -148,7 +165,7 @@ def test_external_spool_uses_spoolmansync_location_format() -> None:
 def test_same_active_tray_with_wrong_location_is_repaired() -> None:
     data = catalog()
     data["spools"][0]["location"] = "UNSORTIERT"
-    service = SpoolAssignmentService(client=AssignmentClient(), write_enabled=lambda: True)
+    service = SpoolAssignmentService(client=AssignmentClient())
     preview = service.build_preview(
         SpoolAssignmentPreviewRequest(
             printer_serial=SERIAL,
@@ -162,7 +179,7 @@ def test_same_active_tray_with_wrong_location_is_repaired() -> None:
     assert preview["planned_operations"] == 1
     operation = preview["operations"][0]
     assert operation["action"] == "assign"
-    assert operation["payload"]["location"] == "Test Printer - AMS 1 Tray 2"
+    assert operation["payload"]["location"] == "Test Printer - AMS"
 
 
 class WrongLocationClient(AssignmentClient):
@@ -176,7 +193,7 @@ class WrongLocationClient(AssignmentClient):
 
 def test_execute_rejects_location_readback_mismatch() -> None:
     client = WrongLocationClient()
-    service = SpoolAssignmentService(client=client, write_enabled=lambda: True)
+    service = SpoolAssignmentService(client=client)
     preview = service.build_preview(
         SpoolAssignmentPreviewRequest(
             printer_serial="virtual_Trockner",
@@ -200,7 +217,7 @@ def test_execute_rejects_location_readback_mismatch() -> None:
 def test_virtual_location_is_derived_from_key_when_no_slot_is_occupied() -> None:
     data = catalog()
     data["spools"] = [spool for spool in data["spools"] if spool["id"] != 19]
-    service = SpoolAssignmentService(client=AssignmentClient(), write_enabled=lambda: True)
+    service = SpoolAssignmentService(client=AssignmentClient())
     preview = service.build_preview(
         SpoolAssignmentPreviewRequest(
             printer_serial="virtual_Filamentschrank_Reihe_1",
@@ -225,7 +242,7 @@ def test_virtual_slot_numbers_are_not_clamped_to_four() -> None:
             "filament": {"name": "PLA Grey", "vendor": {"name": "Bambu Lab"}},
         }
     )
-    service = SpoolAssignmentService(client=AssignmentClient(), write_enabled=lambda: True)
+    service = SpoolAssignmentService(client=AssignmentClient())
     preview = service.build_preview(
         SpoolAssignmentPreviewRequest(
             printer_serial="virtual_Filamentschrank_Reihe_1",
@@ -241,6 +258,47 @@ def test_virtual_slot_numbers_are_not_clamped_to_four() -> None:
     assert clear["payload"]["location"] == "UNSORTIERT"
 
 
+def test_unassign_requires_configured_default_location(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        helper_settings_service,
+        "load",
+        lambda: HelperPreferences(
+            printer_aliases={SERIAL: "Test Printer"},
+            ams_aliases={f"{SERIAL}:ams:1": "AMS"},
+            sync_location_mappings={f"{SERIAL}:ams:1": "Test Printer - AMS"},
+        ),
+    )
+    service = SpoolAssignmentService(client=AssignmentClient())
+    with pytest.raises(Exception) as caught:
+        service.build_preview(
+            SpoolAssignmentPreviewRequest(
+                printer_serial=SERIAL,
+                assignment_type="ams",
+                ams_number=1,
+                slot_number=2,
+                spool_id=None,
+            ),
+            catalog(),
+        )
+    assert getattr(caught.value, "key", "") == "error.assignment_default_location_missing"
+
+
+def test_explicit_native_location_move_clears_active_tray() -> None:
+    service = SpoolAssignmentService(client=AssignmentClient())
+    preview = service.build_preview(
+        SpoolAssignmentPreviewRequest(
+            destination_type="location",
+            spool_id=7,
+            target_location="Trockner",
+        ),
+        catalog(),
+    )
+    operation = preview["operations"][0]
+    assert operation["action"] == "move_to_location"
+    assert json.loads(operation["payload"]["extra"]["active_tray"]) == ""
+    assert operation["payload"]["location"] == "Trockner"
+
+
 def test_frontend_keeps_virtual_slots_above_four() -> None:
     from pathlib import Path
 
@@ -250,3 +308,27 @@ def test_frontend_keeps_virtual_slots_above_four() -> None:
     assert "virtual-slot-grid" in script
     assert "module.slots.length" in script
     assert 'parsed.type === "external" || parsed.slot === 4' not in script
+    assert 'destination_type: "location"' in script
+    assert 'data-open-spool-assignment' in script
+    template = (Path(__file__).resolve().parents[1] / "app/templates/index.html").read_text(encoding="utf-8")
+    assert 'id="default-unassigned-location"' in template
+
+
+def test_explicit_mapping_wins_over_transient_spoolmansync_printer_name() -> None:
+    """Discovery/display names must not change the explicitly mapped location."""
+    service = SpoolAssignmentService(client=AssignmentClient())
+    preview = service.build_preview(
+        SpoolAssignmentPreviewRequest(
+            printer_serial=SERIAL,
+            printer_name="Bamboo Beast",
+            assignment_type="ams",
+            ams_number=1,
+            slot_number=2,
+            spool_id=21,
+        ),
+        catalog(),
+        exact_active_tray=f"P1S_{SERIAL}_AMS_1_tray_2",
+    )
+    assign = preview["operations"][-1]
+    assert assign["payload"]["location"] == "Test Printer - AMS"
+    assert "Tray" not in assign["payload"]["location"]

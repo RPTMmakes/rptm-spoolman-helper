@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -141,6 +142,10 @@ class SpoolmanSyncClient:
                 virtual_payload, _ = await self._get_json("/api/virtual-printers")
             except SpoolmanSyncConnectionError:
                 virtual_payload = {}
+            try:
+                settings_payload, _ = await self._get_json("/api/settings")
+            except SpoolmanSyncConnectionError:
+                settings_payload = {}
 
             printers = (
                 printers_payload.get("printers", [])
@@ -159,14 +164,69 @@ class SpoolmanSyncClient:
                 "virtual_printers": [
                     item for item in virtual_printers if isinstance(item, dict)
                 ],
+                "sync_spoolman_location": bool(
+                    settings_payload.get("syncSpoolmanLocation")
+                    if isinstance(settings_payload, dict)
+                    else False
+                ),
             }
             self._cache = CachedInventory(value=value, created_at=time.monotonic())
             return value
 
-    async def get_activity_logs(self, *, limit: int = 200) -> dict[str, Any]:
+
+    async def get_settings(self) -> dict[str, Any]:
+        """Return the small public SpoolmanSync settings needed for conflict checks."""
+        payload, source = await self._get_json("/api/settings")
+        data = payload if isinstance(payload, dict) else {}
+        return {
+            "available": True,
+            "source": source,
+            "sync_spoolman_location": bool(data.get("syncSpoolmanLocation")),
+            "unassigned_spool_location": str(data.get("unassignedSpoolLocation") or ""),
+        }
+
+    @staticmethod
+    def printer_aliases(inventory: dict[str, Any]) -> dict[str, str]:
+        """Return stable Active-Tray serial -> friendly printer/location names."""
+        aliases: dict[str, str] = {}
+        for printer in inventory.get("printers", []) if isinstance(inventory, dict) else []:
+            if not isinstance(printer, dict):
+                continue
+            name = str(printer.get("name") or "").strip()
+            if not name:
+                continue
+            candidates: list[Any] = [printer.get("prefix"), printer.get("entity_id")]
+            for ams in printer.get("ams_units") or []:
+                if not isinstance(ams, dict):
+                    continue
+                for tray in ams.get("trays") or []:
+                    if isinstance(tray, dict):
+                        candidates.extend([tray.get("unique_id"), tray.get("entity_id")])
+            for tray in printer.get("external_spools") or []:
+                if isinstance(tray, dict):
+                    candidates.extend([tray.get("unique_id"), tray.get("entity_id")])
+            serial = ""
+            for candidate in candidates:
+                match = re.search(r"[A-Z0-9]{12,}", str(candidate or ""), re.IGNORECASE)
+                if match:
+                    serial = match.group(0).upper()
+                    break
+            if serial:
+                aliases[serial] = name
+
+        for printer in inventory.get("virtual_printers", []) if isinstance(inventory, dict) else []:
+            if not isinstance(printer, dict):
+                continue
+            name = str(printer.get("name") or "").strip()
+            if name:
+                aliases[f"virtual_{name}"] = name
+        return aliases
+
+    async def get_activity_logs(self, *, limit: int = 200, filter_name: str = "all") -> dict[str, Any]:
+        selected = filter_name if filter_name in {"all", "actions", "tray_changes", "errors"} else "all"
         payload, source = await self._get_json(
             "/api/logs",
-            params={"limit": max(1, min(int(limit), 100)), "filter": "all"},
+            params={"limit": max(1, min(int(limit), 100)), "filter": selected},
         )
         logs = payload.get("logs", []) if isinstance(payload, dict) else []
         return {

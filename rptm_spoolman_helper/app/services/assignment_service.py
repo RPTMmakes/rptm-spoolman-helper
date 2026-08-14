@@ -134,8 +134,11 @@ def parse_assignment(
     if virtual:
         serial = virtual.group(1)
         configured_name = serial[len("virtual_"):].replace("_", " ").strip()
-        native_name = str(native_location or "").strip() if has_native_location(native_location) else ""
-        printer = alias_map.get(serial) or native_name or inferred_name or configured_name or "Virtueller Drucker"
+        # The virtual-printer key is authoritative for its parent location.
+        # A spool may still carry a stale native location from before it was
+        # moved into the virtual printer; that old value must never rename the
+        # virtual location or feed back into location synchronization.
+        printer = alias_map.get(serial) or configured_name or "Virtueller Drucker"
         return Assignment(text, serial, printer, "ams", 1, _normalize_virtual_slot(virtual.group(2)))
 
     tray = re.search(
@@ -187,7 +190,10 @@ def mapped_location(
         )
     if mode == "printer_ams_slot":
         return assignment.detailed_label_for(ams_aliases)
-    # printer_ams is the safe default and intentionally groups all tray slots.
+    if mode == "printer":
+        return assignment.printer
+    # Optional display-only grouping. Native persistence no longer uses this
+    # label; exact slots live exclusively in ``active_tray``.
     return assignment.group_label_for(ams_aliases)
 
 

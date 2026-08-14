@@ -6,23 +6,22 @@ APP_DIR = Path(__file__).resolve().parents[1] / "app"
 ROOT = APP_DIR.parent
 
 
-def test_runtime_still_defaults_to_a_closed_write_gate_without_addon_env() -> None:
-    assert settings.write_enabled is False
-    assert settings.preview_only is True
-
-
-def test_live_addon_enables_writes_without_a_user_facing_test_switch() -> None:
+def test_legacy_runtime_write_mode_is_removed() -> None:
     config = (ROOT / "config.yaml").read_text(encoding="utf-8")
     run_script = (ROOT / "run.sh").read_text(encoding="utf-8")
+    core = (APP_DIR / "core" / "config.py").read_text(encoding="utf-8")
 
-    assert "write_enabled:" not in config
-    assert 'export RPTM_WRITE_ENABLED="true"' in run_script
+    assert "write_enabled" not in config
+    assert "RPTM_WRITE_ENABLED" not in run_script
+    assert "write_enabled" not in core
+    assert "preview_only" not in core
 
 
-def test_spoolman_client_scopes_writes_to_master_data_spool_create_and_reviewed_patch() -> None:
+def test_spoolman_client_keeps_a_narrow_supported_write_allowlist() -> None:
     source = (APP_DIR / "services" / "spoolman_service.py").read_text(encoding="utf-8")
 
-    assert "FIRST_WRITE_STAGE = True" in source
+    assert "FIRST_WRITE_STAGE" not in source
+    assert "_validate_supported_write_operation" in source
     assert 'normalized_method == "POST" and normalized_path == "vendor"' in source
     assert 'normalized_method == "POST" and normalized_path == "filament"' in source
     assert 'normalized_method == "POST" and normalized_path == "spool"' in source

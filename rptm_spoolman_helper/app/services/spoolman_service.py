@@ -7,9 +7,7 @@ import json
 import re
 from datetime import UTC, datetime
 from typing import Any
-
-
-FIRST_WRITE_STAGE = True
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -25,6 +23,7 @@ from app.services.capture_preview_service import (
     extra_field_requirements,
 )
 from app.services.helper_settings_service import helper_settings_service
+from app.services.supervisor_service import SupervisorClient, SupervisorConnectionError, supervisor_client
 
 
 class SpoolmanConnectionError(RuntimeError):
@@ -46,12 +45,57 @@ class SpoolmanClient:
         self,
         base_url: str | None = None,
         timeout: float | None = None,
+        supervisor: SupervisorClient | None = None,
     ) -> None:
         self.base_url = (base_url or settings.spoolman_url).rstrip("/")
         self.timeout = timeout or settings.spoolman_timeout
+        self.supervisor = supervisor or supervisor_client
+        self._internal_base_url: str | None = None
 
-    def _url(self, path: str) -> str:
-        return f"{self.base_url}/api/v1/{path.lstrip('/')}"
+    def _url(self, path: str, base_url: str | None = None) -> str:
+        target = (base_url or self.base_url).rstrip("/")
+        return f"{target}/api/v1/{path.lstrip('/')}"
+
+    async def _discover_internal_base_url(self) -> str | None:
+        """Resolve the installed HA Spoolman app through Supervisor DNS.
+
+        ``homeassistant.local`` is a useful browser/LAN address but mDNS is not
+        a reliable app-to-app DNS mechanism inside Home Assistant containers.
+        When that default is configured, prefer Supervisor's internal app
+        hostname for backend traffic while keeping the configured URL available
+        to the browser UI.
+        """
+        if self._internal_base_url:
+            return self._internal_base_url
+        try:
+            addon = await self.supervisor.find_spoolman()
+            if not addon:
+                return None
+            slug = str(addon.get("slug") or addon.get("id") or "").strip()
+            info = await self.supervisor.get_addon_info(slug) if slug else {}
+        except SupervisorConnectionError:
+            return None
+        hostname = str(info.get("hostname") or "").strip()
+        if not hostname and slug:
+            hostname = slug.replace("_", "-")
+        if not hostname:
+            return None
+        configured = urlsplit(self.base_url)
+        port = configured.port or 7912
+        self._internal_base_url = f"http://{hostname}:{port}"
+        return self._internal_base_url
+
+    async def _candidate_base_urls(self) -> list[str]:
+        configured = self.base_url.rstrip("/")
+        parsed = urlsplit(configured)
+        values: list[str] = []
+        if (parsed.hostname or "").casefold() == "homeassistant.local":
+            internal = await self._discover_internal_base_url()
+            if internal:
+                values.append(internal)
+        if configured:
+            values.append(configured)
+        return list(dict.fromkeys(values))
 
     async def _request(
         self,
@@ -61,48 +105,57 @@ class SpoolmanClient:
         *,
         json_payload: Any = None,
     ) -> Any:
-        try:
-            response = await client.request(
-                method,
-                self._url(path),
-                json=json_payload,
-            )
-            response.raise_for_status()
-            if not response.content:
-                return None
-            return response.json()
-        except httpx.TimeoutException as exc:
+        last_connection_error: Exception | None = None
+        candidates = await self._candidate_base_urls()
+        for base_url in candidates:
+            try:
+                response = await client.request(
+                    method,
+                    self._url(path, base_url),
+                    json=json_payload,
+                )
+                response.raise_for_status()
+                if not response.content:
+                    return None
+                return response.json()
+            except httpx.TimeoutException as exc:
+                last_connection_error = exc
+                continue
+            except httpx.HTTPStatusError as exc:
+                # Do not retry writes after Spoolman itself answered: the request
+                # reached the intended service and retrying could duplicate work.
+                detail = ""
+                try:
+                    payload = exc.response.json()
+                    detail = str(payload.get("detail") or payload)
+                except ValueError:
+                    detail = exc.response.text.strip()
+                suffix = f": {detail}" if detail else ""
+                raise SpoolmanOperationError(
+                    f"Spoolman meldet HTTP {exc.response.status_code} für {path}{suffix}"
+                ) from exc
+            except httpx.RequestError as exc:
+                last_connection_error = exc
+                continue
+            except ValueError as exc:
+                raise SpoolmanConnectionError(
+                    "Spoolman hat keine gültige JSON-Antwort geliefert."
+                ) from exc
+
+        if isinstance(last_connection_error, httpx.TimeoutException):
             raise SpoolmanConnectionError(
                 f"Spoolman antwortet nicht innerhalb von {self.timeout:g} Sekunden."
-            ) from exc
-        except httpx.HTTPStatusError as exc:
-            detail = ""
-            try:
-                payload = exc.response.json()
-                detail = str(payload.get("detail") or payload)
-            except ValueError:
-                detail = exc.response.text.strip()
-            suffix = f": {detail}" if detail else ""
-            raise SpoolmanOperationError(
-                f"Spoolman meldet HTTP {exc.response.status_code} für {path}{suffix}"
-            ) from exc
-        except httpx.RequestError as exc:
-            raise SpoolmanConnectionError(
-                f"Spoolman ist unter {self.base_url} nicht erreichbar."
-            ) from exc
-        except ValueError as exc:
-            raise SpoolmanConnectionError(
-                "Spoolman hat keine gültige JSON-Antwort geliefert."
-            ) from exc
+            ) from last_connection_error
+        raise SpoolmanConnectionError(
+            f"Spoolman ist unter {self.base_url} nicht erreichbar."
+        ) from last_connection_error
 
     async def _get(self, client: httpx.AsyncClient, path: str) -> Any:
         return await self._request(client, "GET", path)
 
     @staticmethod
-    def _validate_first_write_operation(method: str, path: str, payload: Any) -> None:
+    def _validate_supported_write_operation(method: str, path: str, payload: Any) -> None:
         """Enforce the controlled write allowlist before HTTP."""
-        if not FIRST_WRITE_STAGE:
-            return
         normalized_method = str(method).upper()
         normalized_path = str(path).strip("/")
 
@@ -181,7 +234,7 @@ class SpoolmanClient:
             allowed = {"extra", "spool_weight", "remaining_weight", "location", "lot_nr", "comment", "filament_id", "archived", "price"}
             if not isinstance(payload, dict) or not payload or any(key not in allowed for key in payload):
                 raise SpoolmanOperationError(
-                    "Der kontrollierte Schreibblock erlaubt nur die ausdrücklich geprüften Spulenfelder."
+                    "Freigegeben sind nur die ausdrücklich unterstützten Spulenfelder."
                 )
             if "extra" in payload and not isinstance(payload.get("extra"), dict):
                 raise SpoolmanOperationError("Die Spulen-Zusatzfelder sind ungültig.")
@@ -258,7 +311,7 @@ class SpoolmanClient:
         )
 
     async def _write(self, method: str, path: str, payload: Any) -> dict[str, Any]:
-        self._validate_first_write_operation(method, path, payload)
+        self._validate_supported_write_operation(method, path, payload)
         async with httpx.AsyncClient(
             timeout=self.timeout,
             follow_redirects=True,
@@ -303,10 +356,6 @@ class SpoolmanClient:
 
     async def update_spool_location(self, spool_id: int, location: str) -> dict[str, Any]:
         """Update only the native location field of one spool."""
-        if FIRST_WRITE_STAGE:
-            raise SpoolmanOperationError(
-                "Lagerortänderungen bleiben während des ersten Schreibtests gesperrt."
-            )
         return await self._patch(f"spool/{int(spool_id)}", {"location": str(location)})
 
     async def update_spool_metadata(
@@ -355,11 +404,7 @@ class SpoolmanClient:
         return await self._delete(f"filament/{int(filament_id)}")
 
     async def set_array_setting(self, key: str, values: list[Any]) -> dict[str, Any]:
-        """Replace one Spoolman array setting using its JSON-string API contract."""
-        if FIRST_WRITE_STAGE and key not in {"extra_fields_filament", "extra_fields_spool"}:
-            raise SpoolmanOperationError(
-                "Spoolman-Einstellungen bleiben während des ersten Schreibtests gesperrt."
-            )
+        """Replace one supported Spoolman array setting using its JSON-string API contract."""
         return await self._post(f"setting/{key}", json.dumps(values, ensure_ascii=False))
 
     async def upsert_extra_field_definition(
@@ -371,7 +416,7 @@ class SpoolmanClient:
         """Create or extend one extra field through Spoolman's dedicated field API."""
         if entity not in {"filament", "spool"} or not re.fullmatch(r"[a-z0-9_]+", key):
             raise SpoolmanOperationError("Das Zusatzfeld-Ziel ist ungültig.")
-        self._validate_first_write_operation("POST", f"field/{entity}/{key}", definition)
+        self._validate_supported_write_operation("POST", f"field/{entity}/{key}", definition)
         async with httpx.AsyncClient(timeout=self.timeout, follow_redirects=True) as client:
             result = await self._request(
                 client,

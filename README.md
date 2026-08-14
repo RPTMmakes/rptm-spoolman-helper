@@ -2,7 +2,9 @@
 
 RPTM Spoolman Helper is a Home Assistant companion app for Spoolman that focuses on the everyday workflow around product lines, colors and physical spools/refills while keeping Spoolman as the inventory source of truth.
 
-**Stable version: `1.0.0`**
+**Stable version: `1.0.0.1`**
+
+> **1.0.0.1:** fixes SpoolmanSync/native-location ownership, stable AMS-to-location mappings, structured Sync logs, compact share links, and top-of-screen system notifications.
 
 ## Why this project exists
 
@@ -101,7 +103,7 @@ This public repository contains the stable LIVE app (`rptm_spoolman_helper`, dir
 
 For local development via the Home Assistant Samba app, use the current `local_apps` share (legacy share name: `addons`). A local DEV checkout therefore belongs in `local_apps/rptm_spoolman_helper_dev`; the public Git repository itself keeps the app in the repository folder `rptm_spoolman_helper/`. The Helper does not require the `app_configs` share because its own persistent settings live in the app-private `/data` volume.
 
-After `1.0.0`, new work starts at `1.0.1-dev.N` and is promoted to LIVE only after testing.
+After `1.0.0.1`, new work starts at `1.0.0.2-dev.N` and is promoted to LIVE only after testing.
 
 ## Upstream projects and integrations
 

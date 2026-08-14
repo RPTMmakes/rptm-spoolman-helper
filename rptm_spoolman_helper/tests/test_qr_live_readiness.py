@@ -153,5 +153,5 @@ def test_settings_copy_matches_live_write_state_and_version() -> None:
     assert "Schreiben &amp; Sicherheit" not in template
     assert "setting-write-mode" not in template
     assert "Etiketten &amp; Direktlinks" in template
-    assert "version: 1.0.0" in config
-    assert "1.0.0" in template
+    assert "version: 1.0.0.1" in config
+    assert "1.0.0.1" in template

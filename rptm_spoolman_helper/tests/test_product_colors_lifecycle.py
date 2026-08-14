@@ -252,15 +252,15 @@ def test_color_correction_can_cleanup_orphan_source_filament() -> None:
     ]
 
 def test_write_allowlist_accepts_new_reviewed_spool_actions_but_still_rejects_unrelated_fields() -> None:
-    SpoolmanClient._validate_first_write_operation("PATCH", "spool/100", {"archived": True})
-    SpoolmanClient._validate_first_write_operation("PATCH", "spool/100", {"filament_id": 11})
-    SpoolmanClient._validate_first_write_operation("PATCH", "spool/100", {"price": 19.99})
-    SpoolmanClient._validate_first_write_operation("DELETE", "spool/100", None)
-    SpoolmanClient._validate_first_write_operation("DELETE", "filament/10", None)
+    SpoolmanClient._validate_supported_write_operation("PATCH", "spool/100", {"archived": True})
+    SpoolmanClient._validate_supported_write_operation("PATCH", "spool/100", {"filament_id": 11})
+    SpoolmanClient._validate_supported_write_operation("PATCH", "spool/100", {"price": 19.99})
+    SpoolmanClient._validate_supported_write_operation("DELETE", "spool/100", None)
+    SpoolmanClient._validate_supported_write_operation("DELETE", "filament/10", None)
     with pytest.raises(SpoolmanOperationError):
-        SpoolmanClient._validate_first_write_operation("PATCH", "spool/100", {"registered": "nope"})
+        SpoolmanClient._validate_supported_write_operation("PATCH", "spool/100", {"registered": "nope"})
     with pytest.raises(SpoolmanOperationError):
-        SpoolmanClient._validate_first_write_operation("DELETE", "vendor/1", None)
+        SpoolmanClient._validate_supported_write_operation("DELETE", "vendor/1", None)
 
 
 
@@ -301,7 +301,7 @@ class MutableFakeClient:
 def test_lifecycle_execution_deletes_spool_then_verified_orphan_filament() -> None:
     raw = catalog()
     client = MutableFakeClient(raw)
-    service = SpoolLifecycleService(client=client, write_enabled=lambda: True)
+    service = SpoolLifecycleService(client=client)
     request = SpoolLifecyclePreviewRequest(spool_id=100, action="delete", delete_orphan_filament=True)
     registered = service.register_preview(request, build_spool_lifecycle_preview(request, raw))
     result = asyncio.run(service.execute(registered["preview_id"], "WRITE_SPOOL_LIFECYCLE_TO_SPOOLMAN"))
@@ -313,7 +313,7 @@ def test_lifecycle_execution_deletes_spool_then_verified_orphan_filament() -> No
 def test_filament_correction_execution_reassigns_then_cleans_old_orphan() -> None:
     raw = catalog()
     client = MutableFakeClient(raw)
-    service = SpoolFilamentChangeService(client=client, write_enabled=lambda: True)
+    service = SpoolFilamentChangeService(client=client)
     request = SpoolFilamentChangePreviewRequest(
         spool_id=100, target_filament_id=11, delete_orphan_source_filament=True
     )
@@ -334,8 +334,8 @@ def test_frontend_exposes_product_line_color_flow_lifecycle_and_correction() -> 
     assert 'routeTo("neu-erfassen")' in capture_js
     assert 'const NEW_COLOR_VALUE = "__new_color__"' in capture_js
     assert 'data-dialog-add-color' in capture_js
-    assert 'data-lifecycle-preview="archive"' in capture_js
-    assert 'data-lifecycle-preview="delete"' in capture_js
+    assert 'data-lifecycle-action="archive"' in capture_js
+    assert 'data-lifecycle-action="delete"' in capture_js
     assert 'data-filament-change-toggle' in capture_js
     assert 'data-delete-orphan-filament' in capture_js
     assert 'data-filament-change-cleanup-source' in capture_js

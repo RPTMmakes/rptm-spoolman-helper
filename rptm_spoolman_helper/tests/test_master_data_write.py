@@ -24,27 +24,27 @@ def valid_filament_payload() -> dict:
 
 
 def test_vendor_payload_is_narrowly_validated() -> None:
-    SpoolmanClient._validate_first_write_operation("POST", "vendor", {"name": "New Vendor"})
+    SpoolmanClient._validate_supported_write_operation("POST", "vendor", {"name": "New Vendor"})
     with pytest.raises(SpoolmanOperationError):
-        SpoolmanClient._validate_first_write_operation(
+        SpoolmanClient._validate_supported_write_operation(
             "POST", "vendor", {"name": "New Vendor", "extra": {}},
         )
 
 
 def test_filament_payload_is_narrowly_validated() -> None:
-    SpoolmanClient._validate_first_write_operation("POST", "filament", valid_filament_payload())
+    SpoolmanClient._validate_supported_write_operation("POST", "filament", valid_filament_payload())
     invalid = valid_filament_payload()
     invalid["vendor_id"] = "$vendor.id"
     with pytest.raises(SpoolmanOperationError):
-        SpoolmanClient._validate_first_write_operation("POST", "filament", invalid)
+        SpoolmanClient._validate_supported_write_operation("POST", "filament", invalid)
 
 
 def test_location_setting_write_is_narrowly_validated() -> None:
-    SpoolmanClient._validate_first_write_operation(
+    SpoolmanClient._validate_supported_write_operation(
         "POST", "setting/locations", ["Schrank", "Neu"],
     )
     with pytest.raises(SpoolmanOperationError):
-        SpoolmanClient._validate_first_write_operation(
+        SpoolmanClient._validate_supported_write_operation(
             "POST", "setting/locations", ["", "Neu"],
         )
 

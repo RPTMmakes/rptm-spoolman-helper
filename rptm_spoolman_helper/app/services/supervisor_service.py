@@ -45,6 +45,54 @@ class SupervisorClient:
             rows = []
         return [item for item in rows if isinstance(item, dict)]
 
+    async def find_spoolman(self) -> dict[str, Any] | None:
+        """Return the installed Spoolman app, excluding SpoolmanSync."""
+        if not self.token:
+            return None
+
+        payloads: list[Any] = []
+        last_error: Exception | None = None
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            for endpoint in ("addons", "apps"):
+                try:
+                    response = await client.get(
+                        f"{self.base_url}/{endpoint}",
+                        headers=self._headers,
+                    )
+                    if response.status_code == 404:
+                        continue
+                    response.raise_for_status()
+                    payloads.append(response.json())
+                    break
+                except (httpx.HTTPError, ValueError) as exc:
+                    last_error = exc
+
+        candidates: list[dict[str, Any]] = []
+        for payload in payloads:
+            for addon in self._addon_rows(payload):
+                name = self._normalized(addon.get("name"))
+                slug = self._normalized(addon.get("slug") or addon.get("id"))
+                combined = name + slug
+                if "spoolman" in combined and "sync" not in combined:
+                    candidates.append(addon)
+
+        if not candidates:
+            if not payloads and last_error is not None:
+                raise SupervisorConnectionError(
+                    "Home Assistant Supervisor konnte nicht gelesen werden."
+                ) from last_error
+            return None
+
+        candidates.sort(
+            key=lambda addon: (
+                not bool(addon.get("installed", addon.get("version"))),
+                self._normalized(addon.get("name")) != "spoolman",
+                str(addon.get("name") or addon.get("slug") or ""),
+            )
+        )
+        return candidates[0]
+
+
     async def find_spoolmansync(self) -> dict[str, Any] | None:
         """Return the installed SpoolmanSync app, if Supervisor exposes it."""
         if not self.token:

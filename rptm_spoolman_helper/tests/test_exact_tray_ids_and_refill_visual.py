@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from app.models.spoolman import SpoolAssignmentPreviewRequest
+from app.services.helper_settings_service import HelperPreferences, helper_settings_service
 from app.services.ha_tray_registry_service import (
     HomeAssistantTrayRegistryService,
     RegistrySnapshot,
@@ -18,6 +19,18 @@ from app.services.spoolman_service import SpoolmanClient
 
 ROOT = Path(__file__).resolve().parents[1]
 SERIAL = "01P00T000000001"
+
+
+@pytest.fixture(autouse=True)
+def _assignment_preferences(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        helper_settings_service,
+        "load",
+        lambda: HelperPreferences(
+            default_unassigned_location="UNSORTIERT",
+            sync_location_mappings={f"{SERIAL}:ams:1": "Workshop Printer - AMS"},
+        ),
+    )
 
 
 class AssignmentClient:
@@ -83,7 +96,7 @@ def catalog_with_known_exact_slot() -> dict:
             },
         ],
         "extra_fields": {"spool": [{"key": "active_tray"}], "filament": []},
-        "configured_locations": ["UNSORTIERT"],
+        "configured_locations": ["UNSORTIERT", "Workshop Printer - AMS"],
     }
 
 
@@ -104,7 +117,7 @@ def test_registry_resolves_exact_ha_unique_ids() -> None:
 
 
 def test_assignment_uses_registry_value_verbatim() -> None:
-    service = SpoolAssignmentService(client=AssignmentClient(), write_enabled=lambda: True)
+    service = SpoolAssignmentService(client=AssignmentClient())
     preview = service.build_preview(
         SpoolAssignmentPreviewRequest(
             printer_serial=SERIAL,
@@ -122,7 +135,7 @@ def test_assignment_uses_registry_value_verbatim() -> None:
 
 
 def test_existing_exact_assignment_can_seed_another_slot() -> None:
-    service = SpoolAssignmentService(client=AssignmentClient(), write_enabled=lambda: True)
+    service = SpoolAssignmentService(client=AssignmentClient())
     preview = service.build_preview(
         SpoolAssignmentPreviewRequest(
             printer_serial=SERIAL,
@@ -142,7 +155,7 @@ def test_serial_only_guess_is_rejected() -> None:
     data["spools"][0]["extra"]["active_tray"] = json.dumps(
         f"{SERIAL}_AMS_1_tray_2"
     )
-    service = SpoolAssignmentService(client=AssignmentClient(), write_enabled=lambda: True)
+    service = SpoolAssignmentService(client=AssignmentClient())
     with pytest.raises(SpoolAssignmentError) as exc_info:
         service.build_preview(
             SpoolAssignmentPreviewRequest(

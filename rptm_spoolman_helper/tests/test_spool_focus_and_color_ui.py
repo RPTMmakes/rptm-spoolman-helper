@@ -46,5 +46,5 @@ def test_routine_maintenance_is_neutral_unless_metadata_needs_attention() -> Non
 
 
 def test_version_and_deeplink_contract_are_kept() -> None:
-    assert '1.0.0' in TEMPLATE
+    assert '1.0.0.1' in TEMPLATE
     assert '/rptm_sm-helper/s/' in TEMPLATE

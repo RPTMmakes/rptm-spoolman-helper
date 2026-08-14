@@ -1,4 +1,4 @@
-"""Preview and execute narrowly-scoped native Spoolman location updates."""
+"""Prepare and execute narrowly-scoped native Spoolman location updates."""
 
 from __future__ import annotations
 
@@ -7,11 +7,11 @@ import copy
 import secrets
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Any, Callable
+from typing import Any
 
 from app.core.config import settings
-from app.services.assignment_service import mapped_location, parse_assignment
-from app.services.helper_settings_service import HelperPreferences, helper_settings_service
+from app.services.assignment_service import parse_assignment
+from app.services.helper_settings_service import HelperPreferences
 from app.services.spoolman_service import SpoolmanClient, spoolman_client
 
 
@@ -39,12 +39,10 @@ class LocationSyncService:
         self,
         *,
         client: SpoolmanClient | None = None,
-        write_enabled: Callable[[], bool] | None = None,
         ttl_minutes: int | None = None,
     ) -> None:
         self.client = client or spoolman_client
-        self._write_enabled = write_enabled or (lambda: settings.write_enabled)
-        self.ttl = timedelta(minutes=max(ttl_minutes or settings.preview_ttl_minutes, 1))
+        self.ttl = timedelta(minutes=max(ttl_minutes or settings.plan_ttl_minutes, 1))
         self._plans: dict[str, StoredLocationPlan] = {}
         self._lock = asyncio.Lock()
         self.executed_operations_total = 0
@@ -77,13 +75,14 @@ class LocationSyncService:
         configured = self._configured_locations(catalog)
         operations: list[dict[str, Any]] = []
         missing_targets: set[str] = set()
+        missing_mappings: set[str] = set()
 
         for raw in catalog.get("spools", []):
             if not isinstance(raw, dict) or raw.get("archived"):
                 continue
             extra = raw.get("extra") or {}
             active_tray = self.client._extra_text(extra, "active_tray")
-            native = self.client._native_location_name(raw.get("location")) or "UNSORTIERT"
+            native = self.client._native_location_name(raw.get("location")) or ""
             assignment = parse_assignment(
                 active_tray,
                 native_location=native,
@@ -91,17 +90,24 @@ class LocationSyncService:
             )
             if assignment is None:
                 continue
-            target = mapped_location(
-                assignment,
-                mode=preferences.location_mode,
-                mappings=preferences.location_mappings,
-                ams_aliases=preferences.ams_aliases,
-            )
+
+            if assignment.is_virtual:
+                target = str(preferences.printer_aliases.get(assignment.serial) or assignment.printer or "").strip()
+            else:
+                target = str(
+                    preferences.sync_location_mappings.get(assignment.group_key)
+                    or preferences.location_mappings.get(assignment.group_key)
+                    or ""
+                ).strip()
+                if not target:
+                    missing_mappings.add(assignment.group_label_for(preferences.ams_aliases))
+                    continue
+
             if not target or target == native:
                 continue
-            allowed = target in configured or preferences.location_create_missing
             if target not in configured:
                 missing_targets.add(target)
+                continue
             operations.append(
                 {
                     "method": "PATCH",
@@ -111,39 +117,25 @@ class LocationSyncService:
                     "active_tray": active_tray,
                     "current_location": native,
                     "target_location": target,
-                    "allowed": allowed,
+                    "allowed": True,
                     "executed": False,
                 }
             )
 
         plan = self._register(operations)
-        create_locations = bool(missing_targets) and preferences.location_create_missing
-        ready = bool(operations) and (not missing_targets or create_locations)
+        ready = bool(operations) and not missing_targets and not missing_mappings
         return {
             "preview_id": plan.preview_id,
-            "preview_only": True,
-            "write_enabled": self._write_enabled(),
-            "location_write_enabled": preferences.location_write_enabled,
-            "can_execute": self._write_enabled() and preferences.location_write_enabled and ready,
-            "planned_operations": len(operations) + (1 if create_locations else 0),
-            "location_create_missing": preferences.location_create_missing,
-            "location_setting_operation": {
-                "method": "POST",
-                "path": "/api/v1/setting/locations",
-                "locations": sorted(missing_targets, key=str.casefold),
-                "executed": False,
-            } if create_locations else None,
+            "can_execute": ready,
+            "planned_operations": len(operations),
+            "location_setting_operation": None,
             "executed_operations": 0,
             "missing_targets": sorted(missing_targets, key=str.casefold),
+            "missing_mappings": sorted(missing_mappings, key=str.casefold),
             "operations": operations,
         }
 
     async def execute(self, preview_id: str, confirmation: str) -> dict[str, Any]:
-        preferences = helper_settings_service.load()
-        if not self._write_enabled():
-            raise LocationSyncError("error.write_disabled")
-        if not preferences.location_write_enabled:
-            raise LocationSyncError("error.location_write_disabled")
         if confirmation != "WRITE_LOCATIONS_TO_SPOOLMAN":
             raise LocationSyncError("error.location_confirmation_missing")
 
@@ -153,31 +145,23 @@ class LocationSyncService:
                 raise LocationSyncError("error.preview_expired")
             if plan.state != "ready":
                 raise LocationSyncError("error.preview_already_used")
-            if any(not operation.get("allowed") for operation in plan.operations):
-                raise LocationSyncError("error.location_target_missing")
             plan.state = "executing"
 
         results: list[dict[str, Any]] = []
         try:
-            missing_locations = sorted({
+            target_locations = sorted({
                 str(operation.get("target_location") or "").strip()
                 for operation in plan.operations
                 if str(operation.get("target_location") or "").strip()
             })
             catalog = await self.client.get_raw_catalog()
             configured = self._configured_locations(catalog)
-            missing_locations = [value for value in missing_locations if value not in configured]
-            if missing_locations and not preferences.location_create_missing:
-                raise LocationSyncError("error.location_target_missing")
+            missing_locations = [value for value in target_locations if value not in configured]
             if missing_locations:
-                await self.client.ensure_locations(missing_locations)
-                results.append({
-                    "index": 1,
-                    "method": "POST",
-                    "path": "/api/v1/setting/locations",
-                    "status": "updated",
-                    "locations": missing_locations,
-                })
+                raise LocationSyncError(
+                    "error.location_target_missing",
+                    locations=", ".join(missing_locations),
+                )
             for operation in plan.operations:
                 index = len(results) + 1
                 updated = await self.client.update_spool_location(
@@ -198,7 +182,7 @@ class LocationSyncService:
             return {
                 "status": "completed",
                 "preview_id": preview_id,
-                "planned_operations": len(plan.operations) + sum(result.get("path") == "/api/v1/setting/locations" for result in results),
+                "planned_operations": len(plan.operations),
                 "executed_operations": len(results),
                 "results": results,
             }

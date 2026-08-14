@@ -1066,8 +1066,6 @@ def build_capture_preview(
     operations = location_operations + operations
 
     return {
-        "preview_only": True,
-        "write_enabled": False,
         "executed_operations": 0,
         "product": product_summary,
         "units": summary_units,

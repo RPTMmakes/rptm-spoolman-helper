@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.0.1 - 2026-08-14
+
+### Fixed
+
+- Prevent SpoolmanSync and the Helper from simultaneously owning Spoolman's native `location` field. The Helper detects SpoolmanSync's optional **Sync Spoolman location** writer and blocks conflicting AMS/location changes until it is disabled.
+- Keep exact AMS/external slot identity in `active_tray` while mapping each stable printer/AMS identity explicitly to an existing parent Spoolman location. Tray-specific locations are no longer created by the Helper.
+- Preserve user-defined printer/AMS aliases across discovery refreshes so temporary/default upstream names cannot silently replace saved labels.
+- Add a configurable default native location when a Sync assignment is cleared, plus direct moves from a spool to another Sync slot or any existing native location.
+- Prefer Home Assistant's internal app DNS for the default `homeassistant.local` Spoolman configuration while leaving explicitly configured IPs/URLs unchanged.
+- Use SpoolmanSync's structured activity API for usage, assignment, tray-change and error logs; raw add-on console output remains fallback-only.
+- Use compact stable spool URLs for copy/share and QR workflows instead of long Home Assistant app/Ingress URLs.
+- Show global success/error messages as fixed top-right notifications instead of adding status text at the bottom of long pages.
+
+### Cleanup
+
+- Remove remaining user-facing preview/write-enable/first-write test remnants from normal write workflows while keeping server-side allowlists, single-use validation plans and read-back verification.
+- Keep destructive deletion and orphan cleanup behind explicit confirmation.
+- Existing legacy/test locations are never deleted automatically.
+
 ## 1.0.0 - 2026-08-12
 
 - Final UI polish: complete DE/EN rendering for dynamic capture/detail values, classified SpoolmanSync log highlighting, and a cleaner printer/AMS/location settings layout.

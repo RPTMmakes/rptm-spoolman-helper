@@ -141,30 +141,29 @@ def new_line_request() -> CapturePreviewRequest:
     )
 
 
-def make_service(client: FakeClient, enabled: bool) -> CaptureExecutionService:
+def make_service(client: FakeClient) -> CaptureExecutionService:
     return CaptureExecutionService(
         client=client,  # type: ignore[arg-type]
         plan_store=CapturePlanStore(ttl_minutes=30),
-        write_enabled=lambda: enabled,
     )
 
 
-def test_execution_is_rejected_when_write_gate_is_closed() -> None:
+def test_execution_requires_internal_confirmation_token() -> None:
     client = FakeClient(CATALOG)
-    service = make_service(client, False)
+    service = make_service(client)
     request = add_spool_request()
     registered = service.register_preview(request, build_capture_preview(request, CATALOG))
 
     with pytest.raises(CaptureExecutionError) as exc:
-        asyncio.run(service.execute(registered["preview_id"], "WRITE_TO_SPOOLMAN"))
+        asyncio.run(service.execute(registered["preview_id"], "NOPE"))
 
-    assert exc.value.key == "error.write_disabled"
+    assert exc.value.key == "error.write_confirmation_missing"
     assert client.calls == []
 
 
 def test_single_use_preview_creates_one_spool() -> None:
     client = FakeClient(CATALOG)
-    service = make_service(client, True)
+    service = make_service(client)
     request = add_spool_request()
     registered = service.register_preview(request, build_capture_preview(request, CATALOG))
 
@@ -194,7 +193,7 @@ def test_duplicate_vendor_and_filament_are_reused_before_post() -> None:
         ],
     }
     client = FakeClient(existing_catalog)
-    service = make_service(client, True)
+    service = make_service(client)
     request = new_line_request()
     # Register against an older catalog so the plan originally contains vendor and filament POSTs.
     registered = service.register_preview(request, build_capture_preview(request, CATALOG))
@@ -208,7 +207,7 @@ def test_duplicate_vendor_and_filament_are_reused_before_post() -> None:
 
 def test_execution_aborts_at_first_error_and_locks_preview() -> None:
     client = FakeClient(CATALOG, fail_entity="filament")
-    service = make_service(client, True)
+    service = make_service(client)
     request = new_line_request()
     registered = service.register_preview(request, build_capture_preview(request, CATALOG))
 
@@ -226,11 +225,11 @@ def test_execution_aborts_at_first_error_and_locks_preview() -> None:
 
 def test_new_vendor_filament_and_spool_are_created_in_order() -> None:
     client = FakeClient(CATALOG)
-    service = make_service(client, True)
+    service = make_service(client)
     request = new_line_request()
     registered = service.register_preview(request, build_capture_preview(request, CATALOG))
 
-    assert registered["first_write_allowed"] is True
+    assert registered["supported_write_scope"] is True
     assert registered["can_execute"] is True
 
     result = asyncio.run(service.execute(registered["preview_id"], "WRITE_TO_SPOOLMAN"))
@@ -247,7 +246,7 @@ def test_new_vendor_filament_and_spool_are_created_in_order() -> None:
 
 def test_two_new_colors_create_two_filaments_and_two_spools() -> None:
     client = FakeClient(CATALOG)
-    service = make_service(client, True)
+    service = make_service(client)
     request = new_line_request()
     second = request.units[0].model_copy(deep=True)
     second.color_name = "Blue"
@@ -270,7 +269,7 @@ def test_existing_vendor_new_filament_and_spool_are_created() -> None:
         "vendors": [*CATALOG["vendors"], {"id": 5, "name": "Polymaker"}],
     }
     client = FakeClient(existing_vendor_catalog)
-    service = make_service(client, True)
+    service = make_service(client)
     request = new_line_request()
     registered = service.register_preview(
         request,
@@ -286,7 +285,7 @@ def test_existing_vendor_new_filament_and_spool_are_created() -> None:
 
 def test_execution_adds_new_location_before_spool() -> None:
     client = FakeClient(CATALOG)
-    service = make_service(client, True)
+    service = make_service(client)
     request = add_spool_request()
     request.units[0].location = "RPTM Testlager"
     registered = service.register_preview(
@@ -306,7 +305,7 @@ def test_missing_extra_fields_are_created_via_field_api_before_inventory() -> No
     missing_catalog = copy.deepcopy(CATALOG)
     missing_catalog["extra_fields"] = {"filament": [], "spool": []}
     client = FakeClient(missing_catalog)
-    service = make_service(client, True)
+    service = make_service(client)
     request = new_line_request()
     preview = build_capture_preview(
         request,

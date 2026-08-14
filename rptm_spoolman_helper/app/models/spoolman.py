@@ -72,7 +72,7 @@ class CaptureUnitDraft(BaseModel):
 
 
 class CapturePreviewRequest(BaseModel):
-    """A complete capture request used to build a server-side preview."""
+    """A complete capture request used to build a server-side validation plan."""
 
     mode: CaptureMode
     product_line: ProductLineDraft | None = None
@@ -81,14 +81,14 @@ class CapturePreviewRequest(BaseModel):
 
 
 class CaptureExecuteRequest(BaseModel):
-    """Execution gate for a previously generated server-side preview."""
+    """Single-use execution token for a validated capture plan."""
 
     preview_id: str = Field(min_length=20, max_length=128)
     confirmation: Literal["WRITE_TO_SPOOLMAN"]
 
 
 class SpoolMaintenancePreviewRequest(BaseModel):
-    """Reviewed edits for one existing Spoolman spool."""
+    """Validated edits for one existing Spoolman spool."""
 
     spool_id: int = Field(gt=0)
     location: str | None = Field(default=None, min_length=1, max_length=64)
@@ -108,7 +108,7 @@ class SpoolMaintenancePreviewRequest(BaseModel):
 
 
 class SpoolMaintenanceExecuteRequest(BaseModel):
-    """Execution gate for one reviewed metadata repair preview."""
+    """Single-use execution token for one validated metadata update."""
 
     preview_id: str = Field(min_length=20, max_length=128)
     confirmation: Literal["WRITE_SPOOL_METADATA_TO_SPOOLMAN"]
@@ -118,7 +118,7 @@ SpoolLifecycleAction = Literal["archive", "restore", "delete"]
 
 
 class SpoolLifecyclePreviewRequest(BaseModel):
-    """Preview one lifecycle action for an existing physical spool."""
+    """Validate one lifecycle action for an existing physical spool."""
 
     spool_id: int = Field(gt=0)
     action: SpoolLifecycleAction
@@ -155,33 +155,37 @@ class SpoolFilamentChangeExecuteRequest(BaseModel):
 
 
 AssignmentType = Literal["ams", "external"]
+AssignmentDestinationType = Literal["sync", "location"]
 
 
 class SpoolAssignmentPreviewRequest(BaseModel):
-    """Move, assign or clear one Spoolman spool-to-tray assignment."""
+    """Move, assign or clear one Spoolman spool assignment."""
 
-    printer_serial: str = Field(min_length=3, max_length=128)
-    assignment_type: AssignmentType
+    destination_type: AssignmentDestinationType = "sync"
+    printer_serial: str | None = Field(default=None, min_length=3, max_length=128)
+    printer_name: str | None = Field(default=None, min_length=1, max_length=128)
+    assignment_type: AssignmentType | None = None
     ams_number: int = Field(default=1, ge=1, le=16)
     slot_number: int | None = Field(default=None, ge=1, le=16)
     spool_id: int | None = Field(default=None, gt=0)
+    target_location: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class SpoolAssignmentExecuteRequest(BaseModel):
-    """Execution gate for one reviewed AMS assignment preview."""
+    """Single-use execution token for one validated AMS assignment plan."""
 
     preview_id: str = Field(min_length=20, max_length=128)
     confirmation: Literal["WRITE_AMS_ASSIGNMENT_TO_SPOOLMAN"]
 
 
 class LocationCreatePreviewRequest(BaseModel):
-    """Preview adding one native Spoolman storage location."""
+    """Validate adding one native Spoolman storage location."""
 
     name: str = Field(min_length=1, max_length=64)
 
 
 class LocationCreateExecuteRequest(BaseModel):
-    """Execution gate for one reviewed location creation preview."""
+    """Single-use execution token for one validated location creation plan."""
 
     preview_id: str = Field(min_length=20, max_length=128)
     confirmation: Literal["CREATE_SPOOLMAN_LOCATION"]

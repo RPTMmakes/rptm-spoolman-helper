@@ -7,7 +7,7 @@ import copy
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Callable
+from typing import Any
 
 from app.core.config import settings
 from app.services.spoolman_service import SpoolmanClient, spoolman_client
@@ -37,12 +37,10 @@ class LocationCatalogService:
         self,
         *,
         client: SpoolmanClient | None = None,
-        write_enabled: Callable[[], bool] | None = None,
         ttl_minutes: int | None = None,
     ) -> None:
         self.client = client or spoolman_client
-        self._write_enabled = write_enabled or (lambda: settings.write_enabled)
-        self.ttl = timedelta(minutes=max(ttl_minutes or settings.preview_ttl_minutes, 1))
+        self.ttl = timedelta(minutes=max(ttl_minutes or settings.plan_ttl_minutes, 1))
         self._plans: dict[str, StoredLocationCreatePlan] = {}
         self._lock = asyncio.Lock()
         self.executed_operations_total = 0
@@ -80,9 +78,7 @@ class LocationCatalogService:
         )
         return {
             "preview_id": preview_id,
-            "preview_only": True,
-            "write_enabled": self._write_enabled(),
-            "can_execute": self._write_enabled() and existing is None,
+            "can_execute": existing is None,
             "already_exists": existing is not None,
             "location": existing or location,
             "planned_operations": 0 if existing else 1,
@@ -95,8 +91,6 @@ class LocationCatalogService:
         }
 
     async def execute(self, preview_id: str, confirmation: str) -> dict[str, Any]:
-        if not self._write_enabled():
-            raise LocationCatalogError("error.write_disabled")
         if confirmation != "CREATE_SPOOLMAN_LOCATION":
             raise LocationCatalogError("error.location_create_confirmation_missing")
         async with self._lock:

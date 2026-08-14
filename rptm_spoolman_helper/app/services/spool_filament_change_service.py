@@ -8,7 +8,7 @@ import json
 import secrets
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Any, Callable
+from typing import Any
 
 from app.core.config import settings
 from app.models.spoolman import SpoolFilamentChangePreviewRequest
@@ -189,7 +189,6 @@ def build_spool_filament_change_preview(request: SpoolFilamentChangePreviewReque
     if request.delete_orphan_source_filament:
         operations.append({"method": "DELETE", "path": f"/api/v1/filament/{current_id}", "payload": None, "executed": False})
     return {
-        "preview_only": True,
         "executed_operations": 0,
         "spool": {"id": request.spool_id, "current_filament_id": current_id, "current_filament_name": current.get("name"), "target_filament_name": target_name, "source_orphan_candidate": not other_current_spools},
         "operations": operations,
@@ -197,21 +196,18 @@ def build_spool_filament_change_preview(request: SpoolFilamentChangePreviewReque
 
 
 class SpoolFilamentChangeService:
-    def __init__(self, *, client: SpoolmanClient | None = None, plan_store: FilamentChangePlanStore | None = None, write_enabled: Callable[[], bool] | None = None) -> None:
+    def __init__(self, *, client: SpoolmanClient | None = None, plan_store: FilamentChangePlanStore | None = None) -> None:
         self.client = client or spoolman_client
-        self.plan_store = plan_store or FilamentChangePlanStore(settings.preview_ttl_minutes)
-        self._write_enabled = write_enabled or (lambda: settings.write_enabled)
+        self.plan_store = plan_store or FilamentChangePlanStore(settings.plan_ttl_minutes)
         self.executed_operations_total = 0
 
     def register_preview(self, request: SpoolFilamentChangePreviewRequest, preview: dict[str, Any]) -> dict[str, Any]:
         plan = self.plan_store.register(request, preview)
         result = copy.deepcopy(preview)
-        result.update({"preview_id": plan.preview_id, "preview_expires_at": plan.expires_at.isoformat(), "write_enabled": self._write_enabled(), "can_execute": self._write_enabled()})
+        result.update({"preview_id": plan.preview_id, "preview_expires_at": plan.expires_at.isoformat(), "can_execute": bool(result.get("operations"))})
         return result
 
     async def execute(self, preview_id: str, confirmation: str) -> dict[str, Any]:
-        if not self._write_enabled():
-            raise SpoolFilamentChangeError("error.write_disabled")
         if confirmation != "WRITE_SPOOL_FILAMENT_TO_SPOOLMAN":
             raise SpoolFilamentChangeError("error.filament_change_confirmation_missing")
         plan = await self.plan_store.claim(preview_id)

@@ -14,7 +14,7 @@ from app.core.config import settings
 from app.services.assignment_service import DEFAULT_PRINTER_ALIASES
 
 
-LocationMode = Literal["native", "printer_ams", "printer_ams_slot", "custom"]
+LocationMode = Literal["native", "printer", "printer_ams", "printer_ams_slot", "custom"]
 
 
 class LabelTemplatePreferences(BaseModel):
@@ -38,13 +38,15 @@ class LabelTemplatePreferences(BaseModel):
 class HelperPreferences(BaseModel):
     """UI preferences only; Spoolman remains the inventory source of truth."""
 
-    location_mode: LocationMode = "printer_ams"
-    location_write_enabled: bool = False
-    location_create_missing: bool = True
+    # The compact parent-printer view is the default. The exact physical slot
+    # remains available through ``active_tray`` and the printer/AMS views.
+    location_mode: LocationMode = "printer"
     auto_manage_extra_fields: bool = True
     qr_base_url: str = Field(default="", max_length=512)
+    default_unassigned_location: str = Field(default="", max_length=64)
     label_template: LabelTemplatePreferences = Field(default_factory=LabelTemplatePreferences)
     location_mappings: dict[str, str] = Field(default_factory=dict)
+    sync_location_mappings: dict[str, str] = Field(default_factory=dict)
     virtual_location_mappings: dict[str, str] = Field(default_factory=dict)
     printer_aliases: dict[str, str] = Field(default_factory=lambda: dict(DEFAULT_PRINTER_ALIASES))
     ams_aliases: dict[str, str] = Field(default_factory=dict)

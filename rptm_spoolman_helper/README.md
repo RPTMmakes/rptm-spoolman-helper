@@ -2,7 +2,7 @@
 
 Home Assistant companion app for guided Spoolman inventory management.
 
-Version: **1.0.0**
+Version: **1.0.0.1**
 
 ## What it is
 
@@ -11,6 +11,8 @@ RPTM Spoolman Helper keeps **Spoolman as the inventory backend and source of tru
 **product line → color → physical spool or refill**
 
 Instead of working directly with Spoolman's internal filament/spool structure for every task, the Helper provides a focused interface for creating and correcting filament records, managing physical spools and refills, working with locations, assigning SpoolmanSync slots and creating compact QR/label links.
+
+For real AMS targets, the exact slot remains in SpoolmanSync's `active_tray` field while the Helper maps the stable printer/AMS identity explicitly to an existing parent Spoolman location. The Helper detects SpoolmanSync's optional native-location writer and prevents both systems from writing that field at the same time.
 
 ## Why it exists
 

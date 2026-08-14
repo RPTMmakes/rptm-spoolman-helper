@@ -57,4 +57,5 @@ def test_unsorted_spools_use_spoolmansync_assignment_as_effective_location() -> 
     assert "function effectiveLocation(spool)" in script
     assert '/^(UNSORTIERT|UNSORTED)$/i' in script
     assert "effectiveLocation(spool)" in capture
-    assert 't("location.derived")' in script
+    assert "const locations = [...new Set(state.snapshot?.locations || [])]" in script
+    assert 'const location = String(spool.location || "UNSORTIERT").trim() || "UNSORTIERT"' in script

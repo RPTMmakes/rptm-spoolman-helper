@@ -164,11 +164,20 @@ function formatWeight(grams) {
 
 function showToast(message, isError = false) {
   const toast = document.getElementById("toast");
+  if (!toast) return;
   toast.textContent = message;
   toast.classList.toggle("error", isError);
+  toast.setAttribute("role", isError ? "alert" : "status");
+  toast.setAttribute("aria-live", isError ? "assertive" : "polite");
   toast.classList.add("visible");
   window.clearTimeout(showToast.timeout);
-  showToast.timeout = window.setTimeout(() => toast.classList.remove("visible"), 3500);
+  showToast.timeout = window.setTimeout(() => toast.classList.remove("visible"), isError ? 6000 : 3800);
+}
+
+function localizedChangeUnavailable() {
+  return window.RPTM_I18N_META?.language === "en"
+    ? "The requested change could not be saved."
+    : "Die angeforderte Änderung konnte nicht gespeichert werden.";
 }
 
 function routeTo(page) {
@@ -308,8 +317,9 @@ function parseTrayKey(value, nativeLocation = "") {
   if (virtual) {
     const serial = virtual[1];
     const configuredName = serial.slice("virtual_".length).replaceAll("_", " ").trim();
-    const nativeName = hasNativeLocation(nativeLocation) ? String(nativeLocation).trim() : "";
-    const printer = printerAliases[serial] || nativeName || configuredName || t("printer.virtual_printer");
+    // The virtual-printer key is authoritative. A stale native location must
+    // never rename a virtual location or get fed back into Spoolman.
+    const printer = printerAliases[serial] || configuredName || t("printer.virtual_printer");
     const groupKey = `${serial}:ams:1`;
     return { serial, printer, type: "ams", slot: normalizeVirtualSlot(virtual[2]), amsNumber: 1, groupKey, amsName: amsAliases[groupKey] || t("printer.slots"), isVirtual: true };
   }
@@ -819,7 +829,7 @@ function renderDashboardSlots() {
 }
 
 function assignmentAttributes(group, type, amsNumber, slotNumber) {
-  return `data-assignment-serial="${escapeText(group.serial)}" data-assignment-type="${type}" data-assignment-ams="${Number(amsNumber || 1)}"${slotNumber ? ` data-assignment-slot="${slotNumber}"` : ""}`;
+  return `data-assignment-serial="${escapeText(group.serial)}" data-assignment-name="${escapeText(group.name)}" data-assignment-type="${type}" data-assignment-ams="${Number(amsNumber || 1)}"${slotNumber ? ` data-assignment-slot="${slotNumber}"` : ""}`;
 }
 
 function clearAssignmentButtonMarkup(group, type, amsNumber, slotNumber, spool, className = "text-button danger-text") {
@@ -831,9 +841,11 @@ function clearAssignmentButtonMarkup(group, type, amsNumber, slotNumber, spool, 
 
 function assignmentButtonMarkup(group, type, amsNumber, slotNumber, spool, showClear = true) {
   const attrs = assignmentAttributes(group, type, amsNumber, slotNumber);
-  const assignLabel = spool ? t("printer.change_spool") : t("printer.assign_spool");
-  const remove = showClear && spool ? `<button class="text-button danger-text" ${attrs} data-current-spool-id="${spool.id}" data-assignment-clear="true" type="button">${escapeText(t("printer.unassign_spool"))}</button>` : "";
-  return `<div class="slot-actions"><button class="secondary-button compact-button" ${attrs} data-current-spool-id="${spool?.id || ""}" type="button">${escapeText(assignLabel)}</button>${remove}</div>`;
+  if (spool) {
+    const remove = showClear ? `<button class="text-button danger-text" ${attrs} data-current-spool-id="${spool.id}" data-assignment-clear="true" type="button">${escapeText(t("printer.unassign_spool"))}</button>` : "";
+    return `<div class="slot-actions"><button class="secondary-button compact-button" data-open-spool-assignment="${escapeText(spool.id)}" type="button">${escapeText(localText("Ziel ändern", "Change destination"))}</button>${remove}</div>`;
+  }
+  return `<div class="slot-actions"><button class="secondary-button compact-button" ${attrs} type="button">${escapeText(t("printer.assign_spool"))}</button></div>`;
 }
 
 function printerSlotCard(group, module, slot) {
@@ -916,7 +928,9 @@ async function persistHelperPreferences(preferences, { notify = true, reload = f
 
 function assignmentTargetFromButton(button) {
   return {
+    destination_type: "sync",
     printer_serial: button.dataset.assignmentSerial,
+    printer_name: button.dataset.assignmentName || null,
     assignment_type: button.dataset.assignmentType,
     ams_number: Number(button.dataset.assignmentAms || 1),
     slot_number: button.dataset.assignmentSlot ? Number(button.dataset.assignmentSlot) : null,
@@ -952,19 +966,28 @@ function assignmentSpoolOptions(filter = "", selectedId = null) {
 
 function assignmentDestinationOptions(spool) {
   const current = decodedActiveTray(spool?.active_tray);
-  const rows = [];
+  const syncRows = [];
   printerGroups().forEach((group) => {
     group.modules.forEach((module) => module.slots.forEach((slot) => {
-      const payload = encodeURIComponent(JSON.stringify({ printer_serial: group.serial, assignment_type: "ams", ams_number: module.amsNumber, slot_number: slot.trayNumber }));
+      const payload = encodeURIComponent(JSON.stringify({ destination_type: "sync", printer_serial: group.serial, printer_name: group.name, assignment_type: "ams", ams_number: module.amsNumber, slot_number: slot.trayNumber }));
       const label = `${group.name} · ${group.isVirtual ? "" : `${module.name} · `}Slot ${slot.trayNumber}${slot.spool && Number(slot.spool.id) !== Number(spool.id) ? ` · belegt mit #${slot.spool.id}` : ""}`;
-      rows.push({ payload, label, selected: slot.key === current });
+      syncRows.push({ payload, label, selected: slot.key === current });
     }));
     group.externalSlots.forEach((slot) => {
-      const payload = encodeURIComponent(JSON.stringify({ printer_serial: group.serial, assignment_type: "external", ams_number: 1, slot_number: null }));
-      rows.push({ payload, label: `${group.name} · ${t("spool.external")}${slot.spool && Number(slot.spool.id) !== Number(spool.id) ? ` · belegt mit #${slot.spool.id}` : ""}`, selected: slot.key === current });
+      const payload = encodeURIComponent(JSON.stringify({ destination_type: "sync", printer_serial: group.serial, printer_name: group.name, assignment_type: "external", ams_number: 1, slot_number: null }));
+      syncRows.push({ payload, label: `${group.name} · ${t("spool.external")}${slot.spool && Number(slot.spool.id) !== Number(spool.id) ? ` · belegt mit #${slot.spool.id}` : ""}`, selected: slot.key === current });
     });
   });
-  return `<option value="">${escapeText(window.RPTM_I18N_META?.language === "en" ? "Please select a Sync slot" : "Bitte Sync-Ziel wählen")}</option>${rows.map((row) => `<option value="${escapeText(row.payload)}"${row.selected ? " selected" : ""}>${escapeText(row.label)}</option>`).join("")}`;
+  const nativeRows = [...new Set((state.catalog?.configured_locations || state.catalog?.locations || []).map(String).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, document.documentElement.lang || "de"))
+    .map((location) => ({
+      payload: encodeURIComponent(JSON.stringify({ destination_type: "location", target_location: location })),
+      label: location,
+      selected: !current && String(spool?.location || "") === location,
+    }));
+  const syncOptions = syncRows.map((row) => `<option value="${escapeText(row.payload)}"${row.selected ? " selected" : ""}>${escapeText(row.label)}</option>`).join("");
+  const nativeOptions = nativeRows.map((row) => `<option value="${escapeText(row.payload)}"${row.selected ? " selected" : ""}>${escapeText(row.label)}</option>`).join("");
+  return `<option value="">${escapeText(localText("Ziel auswählen", "Select destination"))}</option><optgroup label="${escapeText(localText("Spoolman Sync", "Spoolman Sync"))}">${syncOptions}</optgroup><optgroup label="${escapeText(localText("Lagerorte", "Locations"))}">${nativeOptions}</optgroup>`;
 }
 
 function openSpoolAssignmentForId(spoolId) {
@@ -973,7 +996,7 @@ function openSpoolAssignmentForId(spoolId) {
   const dialog = document.getElementById("assignment-dialog");
   const content = document.getElementById("assignment-dialog-content");
   const current = decodedActiveTray(spool.active_tray);
-  content.innerHTML = `<span class="eyebrow">${escapeText(t("printer.assignment"))}</span><h2>#${escapeText(spool.id)} · ${escapeText(spool.filament_name)}</h2><p class="muted">${escapeText(window.RPTM_I18N_META?.language === "en" ? "Assign this spool to a real or virtual SpoolmanSync slot." : "Diese Spule einem realen oder virtuellen SpoolmanSync-Slot zuweisen.")}</p><label><span>${escapeText(window.RPTM_I18N_META?.language === "en" ? "Sync destination" : "Sync-Ziel")}</span><select id="fixed-spool-assignment-target">${assignmentDestinationOptions(spool)}</select></label><div class="capture-actions"><button class="secondary-button" data-close-assignment-dialog type="button">${escapeText(t("common.cancel"))}</button>${current ? `<button class="secondary-button danger-text" data-preview-fixed-unassign="${escapeText(spool.id)}" type="button">${escapeText(t("printer.preview_unassign"))}</button>` : ""}<button class="primary-button" data-preview-fixed-assignment="${escapeText(spool.id)}" type="button">${escapeText(t("printer.preview_assignment"))}</button></div><div class="capture-preview compact-preview" id="assignment-preview" hidden></div>`;
+  content.innerHTML = `<span class="eyebrow">${escapeText(t("printer.assignment"))}</span><h2>#${escapeText(spool.id)} · ${escapeText(spool.filament_name)}</h2><p class="muted">${escapeText(localText("Wähle einen realen/virtuellen Sync-Slot oder direkt einen normalen Spoolman-Lagerort.", "Choose a real/virtual Sync slot or a regular Spoolman location directly."))}</p><label><span>${escapeText(localText("Neues Ziel", "New destination"))}</span><select id="fixed-spool-assignment-target">${assignmentDestinationOptions(spool)}</select></label><div class="capture-actions"><button class="secondary-button" data-close-assignment-dialog type="button">${escapeText(t("common.cancel"))}</button>${current ? `<button class="secondary-button danger-text" data-save-fixed-unassign="${escapeText(spool.id)}" type="button">${escapeText(t("printer.unassign_spool"))}</button>` : ""}<button class="primary-button" data-save-fixed-assignment="${escapeText(spool.id)}" type="button">${escapeText(localText("Ziel übernehmen", "Apply destination"))}</button></div>`;
   dialog.showModal();
 }
 
@@ -983,7 +1006,7 @@ function fixedAssignmentTarget(spoolId, clear = false) {
   if (clear) {
     const parsed = parseTrayKey(spool.active_tray, spool.location);
     if (!parsed || !["ams", "external"].includes(parsed.type)) return null;
-    return { printer_serial: parsed.serial, assignment_type: parsed.type, ams_number: parsed.amsNumber || 1, slot_number: parsed.type === "ams" ? parsed.slot + 1 : null, spool_id: null, fixed_spool_id: Number(spoolId), clear: true };
+    return { destination_type: "sync", printer_serial: parsed.serial, printer_name: parsed.printer || null, assignment_type: parsed.type, ams_number: parsed.amsNumber || 1, slot_number: parsed.type === "ams" ? parsed.slot + 1 : null, spool_id: null, fixed_spool_id: Number(spoolId), clear: true };
   }
   const select = document.getElementById("fixed-spool-assignment-target");
   if (!select?.value) return null;
@@ -1000,74 +1023,92 @@ function openAssignmentDialog(button) {
   const content = document.getElementById("assignment-dialog-content");
   const targetLabel = assignmentTargetLabel(target);
   if (target.clear) {
-    content.innerHTML = `<span class="eyebrow">${escapeText(t("printer.assignment"))}</span><h2>${escapeText(targetLabel)}</h2><p class="muted">${escapeText(t("printer.unassign_help"))}</p><div class="capture-actions"><button class="secondary-button" data-close-assignment-dialog type="button">${escapeText(t("common.cancel"))}</button><button class="primary-button danger-button" id="preview-assignment" type="button">${escapeText(t("printer.preview_unassign"))}</button></div><div class="capture-preview compact-preview" id="assignment-preview" hidden></div>`;
+    content.innerHTML = `<span class="eyebrow">${escapeText(t("printer.assignment"))}</span><h2>${escapeText(targetLabel)}</h2><p class="muted">${escapeText(t("printer.unassign_help"))}</p><div class="capture-actions"><button class="secondary-button" data-close-assignment-dialog type="button">${escapeText(t("common.cancel"))}</button><button class="primary-button danger-button" id="save-assignment" type="button">${escapeText(t("printer.unassign_spool"))}</button></div>`;
   } else {
-    content.innerHTML = `<span class="eyebrow">${escapeText(t("printer.assignment"))}</span><h2>${escapeText(targetLabel)}</h2><p class="muted">${escapeText(t("printer.assignment_picker_help"))}</p><label><span>${escapeText(t("common.search"))}</span><input id="assignment-spool-search" type="search" placeholder="${escapeText(t("printer.search_spools"))}"></label><label><span>${escapeText(t("common.spool"))}</span><select id="assignment-spool-select" size="10">${assignmentSpoolOptions("", target.spool_id)}</select></label><div class="capture-actions"><button class="secondary-button" data-close-assignment-dialog type="button">${escapeText(t("common.cancel"))}</button><button class="primary-button" id="preview-assignment" type="button">${escapeText(t("printer.preview_assignment"))}</button></div><div class="capture-preview compact-preview" id="assignment-preview" hidden></div>`;
+    content.innerHTML = `<span class="eyebrow">${escapeText(t("printer.assignment"))}</span><h2>${escapeText(targetLabel)}</h2><p class="muted">${escapeText(t("printer.assignment_picker_help"))}</p><label><span>${escapeText(t("common.search"))}</span><input id="assignment-spool-search" type="search" placeholder="${escapeText(t("printer.search_spools"))}"></label><label><span>${escapeText(t("common.spool"))}</span><select id="assignment-spool-select" size="10">${assignmentSpoolOptions("", target.spool_id)}</select></label><div class="capture-actions"><button class="secondary-button" data-close-assignment-dialog type="button">${escapeText(t("common.cancel"))}</button><button class="primary-button" id="save-assignment" type="button">${escapeText(t("printer.assign"))}</button></div>`;
   }
   dialog.showModal();
 }
 
-async function previewAssignment() {
+function showAssignmentDialogError(message) {
+  const content = document.getElementById("assignment-dialog-content");
+  if (!content) return;
+  let target = content.querySelector("#assignment-dialog-error");
+  if (!target) {
+    target = document.createElement("div");
+    target.id = "assignment-dialog-error";
+    target.className = "extra-field-status is-warning";
+    content.appendChild(target);
+  }
+  target.hidden = false;
+  target.textContent = String(message || "");
+}
+
+async function saveAssignment(button = null) {
   const target = state.assignmentTarget;
   if (!target) return;
   const select = document.getElementById("assignment-spool-select");
   const spoolId = target.clear ? null : Number(target.fixed_spool_id || select?.value || 0);
   if (!target.clear && !spoolId) {
-    showToast(t("printer.select_spool"), true);
+    showAssignmentDialogError(t("printer.select_spool"));
     return;
   }
+  if (target.clear && !String(currentLocationPreferences().default_unassigned_location || "").trim()) {
+    showAssignmentDialogError(t("error.assignment_default_location_missing"));
+    return;
+  }
+  const oldError = document.getElementById("assignment-dialog-error");
+  if (oldError) oldError.hidden = true;
+  if (button) button.disabled = true;
   try {
-    const response = await fetch(apiUrl("spoolman/assignments/preview"), {
+    // The server still builds a single-use validated plan, but this is an
+    // internal safety step. Normal users get one direct save action.
+    const planResponse = await fetch(apiUrl("spoolman/assignments/preview"), {
       method: "POST",
       cache: "no-store",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        printer_serial: target.printer_serial,
-        assignment_type: target.assignment_type,
-        ams_number: target.ams_number,
-        slot_number: target.slot_number,
-        spool_id: spoolId,
-      }),
+      body: JSON.stringify(target.destination_type === "location"
+        ? {
+            destination_type: "location",
+            spool_id: spoolId,
+            target_location: target.target_location,
+          }
+        : {
+            destination_type: "sync",
+            printer_serial: target.printer_serial,
+            printer_name: target.printer_name || assignmentTargetLabel(target).split(" · ", 1)[0],
+            assignment_type: target.assignment_type,
+            ams_number: target.ams_number,
+            slot_number: target.slot_number,
+            spool_id: spoolId,
+          }),
     });
-    renderAssignmentPreview(await readJson(response));
-  } catch (error) {
-    showToast(error.message, true);
-  }
-}
+    const plan = await readJson(planResponse);
+    if (!plan.operations?.length) {
+      showToast(t("printer.assignment_no_changes"));
+      document.getElementById("assignment-dialog")?.close();
+      return;
+    }
+    if (!plan.can_execute) throw new Error(localizedChangeUnavailable());
 
-function renderAssignmentPreview(preview) {
-  const target = document.getElementById("assignment-preview");
-  target.hidden = false;
-  if (!preview.operations?.length) {
-    target.innerHTML = `<div class="empty-state">${escapeText(t("printer.assignment_no_changes"))}</div>`;
-    return;
-  }
-  const rows = preview.operations.map((operation, index) => `<tr><td>${index + 1}</td><td>${escapeText(operation.action === "assign" ? t("printer.assign") : t("printer.unassign"))}</td><td>#${operation.spool_id} · ${escapeText(operation.spool_label)}</td><td>${escapeText(t("capture.not_executed"))}</td></tr>`).join("");
-  const gate = preview.write_enabled
-    ? `<section class="write-gate is-enabled"><button class="primary-button" data-execute-assignment="${escapeText(preview.preview_id)}" type="button">${escapeText(t("printer.execute_assignment"))}</button></section>`
-    : `<section class="write-gate is-disabled"><strong>${escapeText(t("capture.write_disabled_config"))}</strong></section>`;
-  target.innerHTML = `<section class="preview-operations"><header><div><h3>${escapeText(t("printer.assignment_preview"))}</h3><p>${escapeText(assignmentTargetLabel(preview.target))}</p></div><span class="preview-safety-badge">PATCH · ${preview.planned_operations}</span></header><div class="table-wrap"><table><thead><tr><th>#</th><th>${escapeText(t("capture.action"))}</th><th>${escapeText(t("common.spool"))}</th><th>${escapeText(t("capture.status"))}</th></tr></thead><tbody>${rows}</tbody></table></div></section>${gate}`;
-}
-
-async function executeAssignment(button) {
-  button.disabled = true;
-  try {
     const response = await fetch(apiUrl("spoolman/assignments/execute"), {
       method: "POST",
       cache: "no-store",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        preview_id: button.dataset.executeAssignment,
+        preview_id: plan.preview_id,
         confirmation: "WRITE_AMS_ASSIGNMENT_TO_SPOOLMAN",
       }),
     });
     const result = await readJson(response);
     showToast(t("printer.assignment_complete", { count: result.executed_operations }));
-    document.getElementById("assignment-dialog").close();
+    document.getElementById("assignment-dialog")?.close();
     await loadSpoolman(false);
   } catch (error) {
+    showAssignmentDialogError(error.message);
     showToast(error.message, true);
-    button.disabled = false;
+  } finally {
+    if (button?.isConnected) button.disabled = false;
   }
 }
 
@@ -1189,6 +1230,22 @@ function classifySyncLogLine(entry) {
   return { kind: "default", label: entry.level === "LOG" ? t("logs.type_log") : entry.level };
 }
 
+function structuredSyncLogEntry(raw) {
+  const type = String(raw?.type || "").trim();
+  const message = String(raw?.message || raw?.raw || "").trim();
+  const created = raw?.createdAt || raw?.created_at || raw?.timestamp || "";
+  let kind = "default";
+  let label = t("logs.type_log");
+  if (type === "spool_usage") { kind = "deduction"; label = t("logs.type_deduction"); }
+  else if (type === "spool_assign") { kind = "assignment"; label = t("logs.type_assignment"); }
+  else if (type === "spool_unassign") { kind = "unassigned"; label = t("logs.type_unassigned"); }
+  else if (["spool_change", "tray_change_detected", "tray_empty_detected"].includes(type)) { kind = "tray-change"; label = t("logs.type_tray_change"); }
+  else if (type === "error") { kind = "error"; label = t("logs.type_error"); }
+  else if (type === "connection") { kind = "system"; label = t("logs.type_system"); }
+  else if (type) { label = type.replaceAll("_", " "); }
+  return { kind, label, message, created };
+}
+
 async function loadSpoolmanSyncLogs() {
   const output = document.getElementById("spoolmansync-log-output");
   if (!output) return;
@@ -1197,6 +1254,16 @@ async function loadSpoolmanSyncLogs() {
     const response = await fetch(apiUrl("home-assistant/spoolmansync/logs?lines=500"), { cache: "no-store" });
     const data = await readJson(response);
     if (!data.available) { output.innerHTML = `<div class="empty-state">${escapeText(t("logs.not_found"))}</div>`; return; }
+
+    const entries = Array.isArray(data.entries) ? data.entries : [];
+    if (entries.length) {
+      output.innerHTML = `<div class="sync-log-list">${entries.map((raw) => {
+        const entry = structuredSyncLogEntry(raw);
+        return `<article class="sync-log-entry log-${escapeText(entry.kind)}"><div class="sync-log-meta"><span class="sync-log-event">${escapeText(entry.label)}</span>${entry.created ? `<time>${escapeText(String(entry.created))}</time>` : ""}</div><code>${escapeText(entry.message)}</code></article>`;
+      }).join("")}</div>`;
+      return;
+    }
+
     const lines = String(data.logs || "").split(/\r?\n/).filter((line, index, all) => line.length || index < all.length - 1);
     if (!lines.length) { output.innerHTML = `<div class="empty-state">${escapeText(t("logs.empty"))}</div>`; return; }
     output.innerHTML = `<div class="sync-log-list">${lines.map((line) => {
@@ -1210,60 +1277,50 @@ async function loadSpoolmanSyncLogs() {
   }
 }
 
-function renderLocationCreatePreview(preview) {
-  const target = document.getElementById("location-create-preview");
-  target.hidden = false;
-  if (preview.already_exists) {
-    target.innerHTML = `<div class="empty-state">${escapeText(t("location.already_exists", { location: preview.location }))}</div>`;
-    return;
-  }
-  const gate = preview.write_enabled
-    ? `<section class="write-gate is-enabled"><button class="primary-button" data-execute-location-create="${escapeText(preview.preview_id)}" type="button">${escapeText(t("location.execute_create"))}</button></section>`
-    : `<section class="write-gate is-disabled"><strong>${escapeText(t("capture.write_disabled_config"))}</strong></section>`;
-  target.innerHTML = `<section class="preview-operations"><header><div><h3>${escapeText(t("location.create_preview_title"))}</h3><p>${escapeText(preview.location)}</p></div><span class="preview-safety-badge">POST · 1</span></header><div class="technical-payload"><code>/api/v1/setting/locations</code></div></section>${gate}`;
-}
-
-async function previewLocationCreate() {
+async function createLocation() {
   const input = document.getElementById("new-location-name");
+  const button = document.getElementById("create-location");
   const name = input?.value.trim();
   if (!name) {
     showToast(t("error.location_required"), true);
     input?.focus();
     return;
   }
+  if (button) button.disabled = true;
   try {
-    const response = await fetch(apiUrl("spoolman/locations/create/preview"), {
+    // Internal validation plan; normal users get one direct save action.
+    const planResponse = await fetch(apiUrl("spoolman/locations/create/preview"), {
       method: "POST",
       cache: "no-store",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name }),
     });
-    renderLocationCreatePreview(await readJson(response));
-  } catch (error) {
-    showToast(error.message, true);
-  }
-}
+    const plan = await readJson(planResponse);
+    if (plan.already_exists) {
+      showToast(t("location.already_exists", { location: plan.location }));
+      return;
+    }
+    if (!plan.can_execute) throw new Error(localizedChangeUnavailable());
 
-async function executeLocationCreate(button) {
-  button.disabled = true;
-  try {
     const response = await fetch(apiUrl("spoolman/locations/create/execute"), {
       method: "POST",
       cache: "no-store",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        preview_id: button.dataset.executeLocationCreate,
+        preview_id: plan.preview_id,
         confirmation: "CREATE_SPOOLMAN_LOCATION",
       }),
     });
     const result = await readJson(response);
     showToast(t("location.created", { location: result.location }));
-    document.getElementById("new-location-name").value = "";
-    document.getElementById("location-create-preview").hidden = true;
+    if (input) input.value = "";
+    const card = document.getElementById("location-create-card");
+    if (card) card.hidden = true;
     await loadSpoolman(false);
   } catch (error) {
     showToast(error.message, true);
-    button.disabled = false;
+  } finally {
+    if (button) button.disabled = false;
   }
 }
 
@@ -1276,21 +1333,22 @@ function virtualPrinterOptions(selected = "") {
 function renderLocations() {
   const counts = new Map();
   activeSpools().forEach((spool) => {
-    const location = effectiveLocation(spool);
+    const location = String(spool.location || "UNSORTIERT").trim() || "UNSORTIERT";
     counts.set(location, (counts.get(location) || 0) + 1);
   });
-  const locations = [...new Set([...(state.snapshot?.locations || []), ...counts.keys()])].sort((a, b) => a.localeCompare(b, window.RPTM_I18N_META?.language === "en" ? "en" : "de"));
+  // The location page is deliberately native-only. Derived AMS groups and
+  // slots belong to the SpoolmanSync/Active-Tray view and must not masquerade
+  // as persistent Spoolman locations here.
+  const locations = [...new Set(state.snapshot?.locations || [])].sort((a, b) => a.localeCompare(b, window.RPTM_I18N_META?.language === "en" ? "en" : "de"));
   const container = document.getElementById("location-grid");
   if (!locations.length) { container.innerHTML = `<div class="card empty-state">${t("location.none")}</div>`; return; }
-  const nativeLocations = new Set(state.catalog?.locations || []);
   const mappings = currentLocationPreferences().virtual_location_mappings || {};
   const virtualById = new Map((state.syncInventory?.virtual_printers || []).map((printer) => [String(printer.id), printer]));
   container.innerHTML = locations.map((location) => {
-    const sourceLabel = nativeLocations.has(location) ? t("location.native") : t("location.derived");
     const selected = String(mappings[location] || "");
     const mapped = virtualById.get(selected);
     const mappingLabel = mapped ? `${mapped.name} · ${Number(mapped.slots?.length || 0)} Slots` : (window.RPTM_I18N_META?.language === "en" ? "No automatic Sync assignment" : "Keine automatische Sync-Zuweisung");
-    return `<article class="location-card" data-location-card="${escapeText(location)}"><div class="location-top"><span class="location-name">${escapeText(location)}</span><span class="location-count">${counts.get(location) || 0}</span></div><div class="location-meta">${escapeText(sourceLabel)}</div><div class="location-virtual-match"><span>${escapeText(window.RPTM_I18N_META?.language === "en" ? "Virtual printer" : "Virtueller Drucker")}</span><strong>${escapeText(mappingLabel)}</strong></div><button class="secondary-button compact-button" data-edit-location-match="${escapeText(location)}" type="button">${escapeText(t("common.edit"))}</button><div class="location-match-editor" hidden><label><span>${escapeText(window.RPTM_I18N_META?.language === "en" ? "Assign new spools at this location to" : "Neue Spulen dieses Lagerorts automatisch zuordnen zu")}</span><select data-location-virtual-select>${virtualPrinterOptions(selected)}</select></label><p class="muted small-copy">${escapeText(window.RPTM_I18N_META?.language === "en" ? "The first free virtual slot is used. If the location is full, the spool remains unassigned and a warning is shown." : "Verwendet wird der erste freie virtuelle Slot. Ist der Ort voll, bleibt die Spule ohne Slot und es erscheint eine Warnung.")}</p><div class="capture-actions compact-actions"><button class="secondary-button" data-cancel-location-match type="button">${escapeText(t("common.cancel"))}</button><button class="primary-button" data-save-location-match type="button">${escapeText(t("common.save"))}</button></div></div></article>`;
+    return `<article class="location-card" data-location-card="${escapeText(location)}"><div class="location-top"><span class="location-name">${escapeText(location)}</span><span class="location-count">${counts.get(location) || 0}</span></div><div class="location-meta">${escapeText(t("location.native"))}</div><div class="location-virtual-match"><span>${escapeText(window.RPTM_I18N_META?.language === "en" ? "Virtual printer" : "Virtueller Drucker")}</span><strong>${escapeText(mappingLabel)}</strong></div><button class="secondary-button compact-button" data-edit-location-match="${escapeText(location)}" type="button">${escapeText(t("common.edit"))}</button><div class="location-match-editor" hidden><label><span>${escapeText(window.RPTM_I18N_META?.language === "en" ? "Assign new spools at this location to" : "Neue Spulen dieses Lagerorts automatisch zuordnen zu")}</span><select data-location-virtual-select>${virtualPrinterOptions(selected)}</select></label><p class="muted small-copy">${escapeText(window.RPTM_I18N_META?.language === "en" ? "The first free virtual slot is used. If the location is full, the spool remains unassigned and a warning is shown." : "Verwendet wird der erste freie virtuelle Slot. Ist der Ort voll, bleibt die Spule ohne Slot und es erscheint eine Warnung.")}</p><div class="capture-actions compact-actions"><button class="secondary-button" data-cancel-location-match type="button">${escapeText(t("common.cancel"))}</button><button class="primary-button" data-save-location-match type="button">${escapeText(t("common.save"))}</button></div></div></article>`;
   }).join("");
 }
 
@@ -1312,13 +1370,13 @@ async function saveLocationVirtualMatch(card) {
 
 function currentLocationPreferences() {
   return state.locationPreferences || state.catalog?.location_preferences || {
-    location_mode: "printer_ams",
-    location_write_enabled: false,
-    location_create_missing: true,
+    location_mode: "printer",
     auto_manage_extra_fields: true,
     qr_base_url: "",
+    default_unassigned_location: "",
     virtual_location_mappings: {},
     location_mappings: {},
+    sync_location_mappings: {},
     printer_aliases: {},
     ams_aliases: {},
     printer_order: [],
@@ -1332,8 +1390,17 @@ function renderLocationTargetOptions() {
   list.innerHTML = rows.map((value) => `<option value="${escapeText(value)}"></option>`).join("");
 }
 
+function nativeLocationOptions(selected = "", { includeEmpty = false } = {}) {
+  const rows = [...new Set((state.catalog?.configured_locations || state.catalog?.locations || []).map(String).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, document.documentElement.lang || "de"));
+  const empty = includeEmpty
+    ? `<option value="">${escapeText(localText("Bitte auswählen", "Please select"))}</option>`
+    : "";
+  return empty + rows.map((value) => `<option value="${escapeText(value)}"${value === selected ? " selected" : ""}>${escapeText(value)}</option>`).join("");
+}
+
 function toggleLocationMappingVisibility() {
-  const mode = document.getElementById("location-mode")?.value || "printer_ams";
+  const mode = document.getElementById("location-mode")?.value || "printer";
   document.querySelectorAll("[data-custom-location-row]").forEach((row) => {
     row.hidden = mode !== "custom";
   });
@@ -1351,13 +1418,6 @@ function currentHelperBaseUrl() {
 
 function suggestedQrBaseUrl() {
   return String(state.settings?.suggested_qr_base_url || currentHelperBaseUrl()).replace(/\/$/, "");
-}
-
-function syncLocationWriteControls() {
-  const enabled = Boolean(document.getElementById("location-write-enabled")?.checked);
-  const createMissing = document.getElementById("location-create-missing");
-  if (createMissing) createMissing.disabled = !enabled;
-  document.querySelector("[data-location-write-dependent]")?.classList.toggle("is-disabled", !enabled);
 }
 
 function shortQrPreviewUrl(base, spoolId = 20) {
@@ -1400,16 +1460,23 @@ function renderQrSettings(preferences) {
 
 function renderLocationSettings() {
   const mode = document.getElementById("location-mode");
-  const writeBack = document.getElementById("location-write-enabled");
-  const createMissing = document.getElementById("location-create-missing");
+  const defaultUnassign = document.getElementById("default-unassigned-location");
   const list = document.getElementById("location-mapping-list");
-  if (!mode || !writeBack || !createMissing || !list || !state.catalog) return;
+  if (!mode || !list || !state.catalog) return;
   const preferences = currentLocationPreferences();
   renderQrSettings(preferences);
-  mode.value = preferences.location_mode || "printer_ams";
-  writeBack.checked = Boolean(preferences.location_write_enabled);
-  createMissing.checked = preferences.location_create_missing !== false;
-  syncLocationWriteControls();
+  mode.value = preferences.location_mode || "printer";
+  if (defaultUnassign) {
+    defaultUnassign.innerHTML = nativeLocationOptions(preferences.default_unassigned_location || "", { includeEmpty: true });
+    defaultUnassign.value = preferences.default_unassigned_location || "";
+  }
+
+  const conflict = document.getElementById("spoolmansync-location-conflict");
+  const syncNow = document.getElementById("sync-location-now");
+  const spoolmanSyncWritesLocations = Boolean(state.syncInventory?.sync_spoolman_location);
+  if (conflict) conflict.hidden = !spoolmanSyncWritesLocations;
+  if (syncNow) syncNow.disabled = spoolmanSyncWritesLocations;
+
   const requirementTarget = document.getElementById("extra-field-status");
   const requirements = state.catalog?.extra_field_requirements || {};
   if (requirementTarget) {
@@ -1422,59 +1489,82 @@ function renderLocationSettings() {
   }
   renderLocationTargetOptions();
 
-  const assignments = state.catalog.assignments || [];
-  const groups = new Map();
-  assignments.forEach((assignment) => {
-    if (!groups.has(assignment.group_key)) groups.set(assignment.group_key, []);
-    groups.get(assignment.group_key).push(assignment);
+  const assignmentsByGroup = new Map();
+  (state.catalog.assignments || []).forEach((assignment) => {
+    if (!assignmentsByGroup.has(assignment.group_key)) assignmentsByGroup.set(assignment.group_key, []);
+    assignmentsByGroup.get(assignment.group_key).push(assignment);
   });
 
-  list.innerHTML = groups.size
-    ? [...groups.values()].map((items) => {
-      const first = items[0];
-      const printerValue = preferences.printer_aliases?.[first.serial] || first.printer || "";
-      const amsValue = preferences.ams_aliases?.[first.group_key] || first.ams_label || `AMS ${first.ams_number || 1}`;
-      const customRows = items.map((assignment) => {
-        const current = preferences.location_mappings?.[assignment.slot_key] || preferences.location_mappings?.[assignment.group_key] || "";
-        return `<label class="location-mapping-row location-slot-map" data-custom-location-row><span><strong>${escapeText(assignment.detailed_label)}</strong><small>${escapeText(assignment.raw)}</small></span><input data-location-map-key="${escapeText(assignment.slot_key)}" list="location-target-options" value="${escapeText(current)}" placeholder="${escapeText(t("location.mapping_auto"))}"></label>`;
+  const groups = printerGroups();
+  list.innerHTML = groups.length
+    ? groups.map((group) => {
+      const printerValue = preferences.printer_aliases?.[group.serial] || group.name || "";
+      const moduleRows = group.modules.map((module) => {
+        const groupKey = `${group.serial}:ams:${module.amsNumber}`;
+        const amsValue = preferences.ams_aliases?.[groupKey] || module.name || `AMS ${module.amsNumber}`;
+        const parentLocation = preferences.sync_location_mappings?.[groupKey] || preferences.location_mappings?.[groupKey] || "";
+        const parentSelect = group.isVirtual
+          ? `<label><span>${escapeText(t("location.parent_location"))}</span><input value="${escapeText(group.name)}" disabled><small>${escapeText(localText("Virtuelle Orte verwenden ihren eigenen Spoolman-Lagerort.", "Virtual locations use their own Spoolman location."))}</small></label>`
+          : `<label><span>${escapeText(t("location.parent_location"))}</span><select data-sync-location-map-key="${escapeText(groupKey)}">${nativeLocationOptions(parentLocation, { includeEmpty: true })}</select><small>${escapeText(parentLocation ? t("location.parent_location_help") : t("location.mapping_required"))}</small></label>`;
+        const customRows = (assignmentsByGroup.get(groupKey) || []).map((assignment) => {
+          const current = preferences.location_mappings?.[assignment.slot_key] || "";
+          return `<label class="location-mapping-row location-slot-map" data-custom-location-row><span><strong>${escapeText(assignment.detailed_label)}</strong><small>${escapeText(assignment.raw)}</small></span><input data-location-map-key="${escapeText(assignment.slot_key)}" list="location-target-options" value="${escapeText(current)}" placeholder="${escapeText(t("location.mapping_auto"))}"></label>`;
+        }).join("");
+        return `<div class="location-alias-grid"><label><span>${escapeText(t("location.ams_name"))}</span><input data-ams-alias-key="${escapeText(groupKey)}" value="${escapeText(amsValue)}"></label>${parentSelect}</div>${customRows}`;
       }).join("");
-      return `<article class="location-alias-card"><header><strong>${escapeText(first.group_label)}</strong><small>${escapeText(first.serial)}</small></header><div class="location-alias-grid"><label><span>${escapeText(t("location.printer_name"))}</span><input data-printer-alias-key="${escapeText(first.serial)}" value="${escapeText(printerValue)}"></label><label><span>${escapeText(t("location.ams_name"))}</span><input data-ams-alias-key="${escapeText(first.group_key)}" value="${escapeText(amsValue)}"></label></div>${customRows}</article>`;
+
+      const externalKey = `${group.serial}:external`;
+      const externalLocation = preferences.sync_location_mappings?.[externalKey] || preferences.location_mappings?.[externalKey] || "";
+      const externalRow = !group.isVirtual && group.externalSlots.length
+        ? `<div class="location-alias-grid"><label><span>${escapeText(t("spool.external"))}</span><input value="${escapeText(t("spool.external"))}" disabled></label><label><span>${escapeText(t("location.parent_location"))}</span><select data-sync-location-map-key="${escapeText(externalKey)}">${nativeLocationOptions(externalLocation, { includeEmpty: true })}</select><small>${escapeText(externalLocation ? t("location.parent_location_help") : t("location.mapping_required"))}</small></label></div>`
+        : "";
+      return `<article class="location-alias-card"><header><strong>${escapeText(group.name)}</strong><small>${escapeText(group.serial)}</small></header><div class="location-alias-grid"><label><span>${escapeText(t("location.printer_name"))}</span><input data-printer-alias-key="${escapeText(group.serial)}" value="${escapeText(printerValue)}"></label></div>${moduleRows}${externalRow}</article>`;
     }).join("")
     : `<div class="empty-state">${escapeText(t("location.no_assignments"))}</div>`;
   toggleLocationMappingVisibility();
 }
 
 function collectLocationPreferences() {
-  const mappings = {};
-  const printerAliases = {};
-  const amsAliases = {};
+  const current = currentLocationPreferences();
+  const mappings = { ...(current.location_mappings || {}) };
+  const syncMappings = { ...(current.sync_location_mappings || {}) };
+  const printerAliases = { ...(current.printer_aliases || {}) };
+  const amsAliases = { ...(current.ams_aliases || {}) };
   document.querySelectorAll("[data-location-map-key]").forEach((input) => {
     const value = input.value.trim();
     if (value) mappings[input.dataset.locationMapKey] = value;
+    else delete mappings[input.dataset.locationMapKey];
+  });
+  document.querySelectorAll("[data-sync-location-map-key]").forEach((input) => {
+    const value = input.value.trim();
+    if (value) syncMappings[input.dataset.syncLocationMapKey] = value;
+    else delete syncMappings[input.dataset.syncLocationMapKey];
   });
   document.querySelectorAll("[data-printer-alias-key]").forEach((input) => {
     const value = input.value.trim();
     if (value) printerAliases[input.dataset.printerAliasKey] = value;
+    else delete printerAliases[input.dataset.printerAliasKey];
   });
   document.querySelectorAll("[data-ams-alias-key]").forEach((input) => {
     const value = input.value.trim();
     if (value) amsAliases[input.dataset.amsAliasKey] = value;
+    else delete amsAliases[input.dataset.amsAliasKey];
   });
   return {
-    location_mode: document.getElementById("location-mode")?.value || "printer_ams",
-    location_write_enabled: Boolean(document.getElementById("location-write-enabled")?.checked),
-    location_create_missing: Boolean(document.getElementById("location-create-missing")?.checked),
+    location_mode: document.getElementById("location-mode")?.value || "printer",
     auto_manage_extra_fields: true,
     qr_base_url: String(document.getElementById("qr-base-url")?.value || "").trim(),
-    virtual_location_mappings: { ...(currentLocationPreferences().virtual_location_mappings || {}) },
+    default_unassigned_location: String(document.getElementById("default-unassigned-location")?.value || "").trim(),
+    virtual_location_mappings: { ...(current.virtual_location_mappings || {}) },
     location_mappings: mappings,
+    sync_location_mappings: syncMappings,
     printer_aliases: printerAliases,
     ams_aliases: amsAliases,
-    printer_order: [...(currentLocationPreferences().printer_order || [])],
+    printer_order: [...(current.printer_order || [])],
   };
 }
 
-async function saveLocationSettings() {
+async function saveLocationSettings({ notify = true, reload = true } = {}) {
   const qrInput = document.getElementById("qr-base-url");
   if (qrInput?.value && !qrInput.reportValidity()) return;
   const buttons = [
@@ -1490,70 +1580,50 @@ async function saveLocationSettings() {
       body: JSON.stringify(collectLocationPreferences()),
     });
     state.locationPreferences = await readJson(response);
-    showToast(t("location.settings_saved"));
-    await loadSpoolman(false);
+    if (notify) showToast(t("location.settings_saved"));
+    if (reload) await loadSpoolman(false);
+    return true;
   } catch (error) {
     showToast(error.message, true);
+    return false;
   } finally {
     buttons.forEach((button) => { button.disabled = false; });
   }
 }
-
-function renderLocationSyncPreview(preview) {
-  const target = document.getElementById("location-sync-preview");
-  target.hidden = false;
-  if (!preview.operations?.length) {
-    target.innerHTML = `<div class="empty-state">${escapeText(t("location.no_changes"))}</div>`;
-    return;
-  }
-  const missing = preview.missing_targets || [];
-  const offset = preview.location_setting_operation ? 1 : 0;
-  const settingRow = preview.location_setting_operation
-    ? `<tr><td>1</td><td>${escapeText(t("location.create_locations"))}</td><td>–</td><td>${escapeText((preview.location_setting_operation.locations || []).join(", "))}</td><td>${escapeText(t("capture.not_executed"))}</td></tr>`
-    : "";
-  const rows = settingRow + preview.operations.map((operation, index) => `<tr><td>${index + 1 + offset}</td><td>#${escapeText(operation.spool_id)} · ${escapeText(operation.filament_name)}</td><td>${escapeText(operation.current_location)}</td><td>${escapeText(operation.target_location)}</td><td>${operation.allowed ? escapeText(t("capture.not_executed")) : escapeText(t("location.target_missing"))}</td></tr>`).join("");
-  let gate = "";
-  if (missing.length && !preview.location_create_missing) {
-    gate = `<section class="preview-warning"><strong>${escapeText(t("capture.notes"))}</strong><ul><li>${escapeText(t("location.missing_targets", { locations: missing.join(", ") }))}</li></ul></section>`;
-  } else if (!preview.write_enabled) {
-    gate = `<section class="write-gate is-disabled"><div><strong>${escapeText(t("capture.write_gate_title"))}</strong><p>${escapeText(t("capture.write_disabled_config"))}</p></div></section>`;
-  } else if (!preview.location_write_enabled) {
-    gate = `<section class="write-gate is-disabled"><div><strong>${escapeText(t("capture.write_gate_title"))}</strong><p>${escapeText(t("location.write_back_disabled"))}</p></div></section>`;
-  } else {
-    gate = `<section class="write-gate is-enabled"><button class="primary-button" data-execute-location-sync="${escapeText(preview.preview_id)}" type="button">${escapeText(t("location.execute_sync"))}</button></section>`;
-  }
-  target.innerHTML = `<section class="preview-operations"><header><div><h3>${escapeText(t("location.preview_title"))}</h3><p>${escapeText(t("location.preview_description"))}</p></div><span class="preview-safety-badge">${preview.location_setting_operation ? "POST + " : ""}PATCH · ${preview.planned_operations}</span></header><div class="table-wrap"><table><thead><tr><th>#</th><th>${escapeText(t("common.spool"))}</th><th>${escapeText(t("location.current"))}</th><th>${escapeText(t("location.target"))}</th><th>${escapeText(t("capture.status"))}</th></tr></thead><tbody>${rows}</tbody></table></div></section>${gate}`;
-}
-
-async function previewLocationSync() {
-  const button = document.getElementById("preview-location-sync");
+async function syncLocationsNow() {
+  const button = document.getElementById("sync-location-now");
   button.disabled = true;
   try {
-    await saveLocationSettings();
-    const response = await fetch(apiUrl("spoolman/location-sync/preview"), { method: "POST", cache: "no-store" });
-    renderLocationSyncPreview(await readJson(response));
-  } catch (error) {
-    showToast(error.message, true);
-  } finally {
-    button.disabled = false;
-  }
-}
-
-async function executeLocationSync(button) {
-  button.disabled = true;
-  try {
+    const saved = await saveLocationSettings({ notify: false, reload: false });
+    if (!saved) return;
+    // Build and consume the validated single-use plan internally. The UI stays
+    // a normal one-click synchronization action.
+    const planResponse = await fetch(apiUrl("spoolman/location-sync/preview"), { method: "POST", cache: "no-store" });
+    const plan = await readJson(planResponse);
+    if (plan.missing_mappings?.length) {
+      throw new Error(t("location.missing_mappings", { groups: plan.missing_mappings.join(", ") }));
+    }
+    if (plan.missing_targets?.length) {
+      throw new Error(t("location.missing_targets", { locations: plan.missing_targets.join(", ") }));
+    }
+    if (!plan.operations?.length) {
+      showToast(t("location.no_changes"));
+      return;
+    }
+    if (!plan.can_execute) throw new Error(localizedChangeUnavailable());
     const response = await fetch(apiUrl("spoolman/location-sync/execute"), {
       method: "POST",
       cache: "no-store",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ preview_id: button.dataset.executeLocationSync, confirmation: "WRITE_LOCATIONS_TO_SPOOLMAN" }),
+      body: JSON.stringify({ preview_id: plan.preview_id, confirmation: "WRITE_LOCATIONS_TO_SPOOLMAN" }),
     });
     const result = await readJson(response);
     showToast(t("location.sync_complete", { count: result.executed_operations }));
     await loadSpoolman(false);
-    document.getElementById("location-sync-preview").hidden = true;
   } catch (error) {
     showToast(error.message, true);
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -1719,7 +1789,6 @@ function bindEvents() {
   document.querySelectorAll("[data-view-button]").forEach((button) => button.addEventListener("click", () => setView(button.dataset.viewButton, button.dataset.view)));
   document.getElementById("header-refresh").addEventListener("click", () => loadSpoolman(true));
   document.getElementById("location-mode")?.addEventListener("change", toggleLocationMappingVisibility);
-  document.getElementById("location-write-enabled")?.addEventListener("change", syncLocationWriteControls);
   document.getElementById("save-location-settings")?.addEventListener("click", saveLocationSettings);
   document.getElementById("save-qr-settings")?.addEventListener("click", saveLocationSettings);
   document.getElementById("use-current-helper-url")?.addEventListener("click", () => {
@@ -1730,7 +1799,7 @@ function bindEvents() {
     }
   });
   document.getElementById("qr-base-url")?.addEventListener("input", () => renderQrSettings(currentLocationPreferences()));
-  document.getElementById("preview-location-sync")?.addEventListener("click", previewLocationSync);
+  document.getElementById("sync-location-now")?.addEventListener("click", syncLocationsNow);
   document.getElementById("open-spoolmansync")?.addEventListener("click", (event) => {
     if (event.currentTarget.getAttribute("aria-disabled") === "true") event.preventDefault();
   });
@@ -1745,11 +1814,11 @@ function bindEvents() {
     const card = document.getElementById("location-create-card");
     if (card) card.hidden = true;
   });
-  document.getElementById("preview-location-create")?.addEventListener("click", previewLocationCreate);
+  document.getElementById("create-location")?.addEventListener("click", createLocation);
   document.getElementById("new-location-name")?.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
-      previewLocationCreate();
+      createLocation();
     }
   });
 
@@ -1806,20 +1875,20 @@ function bindEvents() {
       openSpoolAssignmentForId(Number(openSpoolAssignment.dataset.openSpoolAssignment));
       return;
     }
-    const previewFixedAssignment = event.target.closest("[data-preview-fixed-assignment]");
-    if (previewFixedAssignment) {
-      const target = fixedAssignmentTarget(Number(previewFixedAssignment.dataset.previewFixedAssignment), false);
-      if (!target) { showToast(window.RPTM_I18N_META?.language === "en" ? "Select a Sync destination" : "Bitte ein Sync-Ziel wählen", true); return; }
+    const saveFixedAssignment = event.target.closest("[data-save-fixed-assignment]");
+    if (saveFixedAssignment) {
+      const target = fixedAssignmentTarget(Number(saveFixedAssignment.dataset.saveFixedAssignment), false);
+      if (!target) { showToast(localText("Bitte ein Ziel wählen", "Select a destination"), true); return; }
       state.assignmentTarget = target;
-      previewAssignment();
+      saveAssignment(saveFixedAssignment);
       return;
     }
-    const previewFixedUnassign = event.target.closest("[data-preview-fixed-unassign]");
-    if (previewFixedUnassign) {
-      const target = fixedAssignmentTarget(Number(previewFixedUnassign.dataset.previewFixedUnassign), true);
+    const saveFixedUnassign = event.target.closest("[data-save-fixed-unassign]");
+    if (saveFixedUnassign) {
+      const target = fixedAssignmentTarget(Number(saveFixedUnassign.dataset.saveFixedUnassign), true);
       if (!target) return;
       state.assignmentTarget = target;
-      previewAssignment();
+      saveAssignment(saveFixedUnassign);
       return;
     }
 
@@ -1834,14 +1903,9 @@ function bindEvents() {
       return;
     }
 
-    if (event.target.closest("#preview-assignment")) {
-      previewAssignment();
-      return;
-    }
-
-    const executeAssignmentButton = event.target.closest("[data-execute-assignment]");
-    if (executeAssignmentButton) {
-      executeAssignment(executeAssignmentButton);
+    const saveAssignmentButton = event.target.closest("#save-assignment");
+    if (saveAssignmentButton) {
+      saveAssignment(saveAssignmentButton);
       return;
     }
 
@@ -1882,14 +1946,6 @@ function bindEvents() {
       return;
     }
 
-    const executeLocationSyncButton = event.target.closest("[data-execute-location-sync]");
-    if (executeLocationSyncButton) {
-      executeLocationSync(executeLocationSyncButton);
-      return;
-    }
-
-    const executeLocationCreateButton = event.target.closest("[data-execute-location-create]");
-    if (executeLocationCreateButton) executeLocationCreate(executeLocationCreateButton);
   });
 
 

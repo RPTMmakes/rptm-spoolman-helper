@@ -9,7 +9,7 @@ import math
 import secrets
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Any, Callable
+from typing import Any
 
 from app.core.config import settings
 from app.models.spoolman import SpoolMaintenancePreviewRequest
@@ -421,7 +421,6 @@ def build_spool_maintenance_preview(
         key for key in original_extra if key not in helper_keys
     )
     return {
-        "preview_only": True,
         "executed_operations": 0,
         "no_changes": not operations,
         "spool": {
@@ -461,11 +460,9 @@ class SpoolMaintenanceService:
         *,
         client: SpoolmanClient | None = None,
         plan_store: MaintenancePlanStore | None = None,
-        write_enabled: Callable[[], bool] | None = None,
     ) -> None:
         self.client = client or spoolman_client
-        self.plan_store = plan_store or MaintenancePlanStore(settings.preview_ttl_minutes)
-        self._write_enabled = write_enabled or (lambda: settings.write_enabled)
+        self.plan_store = plan_store or MaintenancePlanStore(settings.plan_ttl_minutes)
         self.executed_operations_total = 0
 
     @staticmethod
@@ -506,9 +503,8 @@ class SpoolMaintenanceService:
             {
                 "preview_id": plan.preview_id,
                 "preview_expires_at": plan.expires_at.isoformat(),
-                "write_enabled": self._write_enabled(),
-                "first_write_allowed": allowed,
-                "can_execute": self._write_enabled() and allowed,
+                "supported_write_scope": allowed,
+                "can_execute": allowed,
             }
         )
         return result
@@ -570,8 +566,6 @@ class SpoolMaintenanceService:
         return preserved
 
     async def execute(self, preview_id: str, confirmation: str) -> dict[str, Any]:
-        if not self._write_enabled():
-            raise SpoolMaintenanceError("error.write_disabled")
         if confirmation != "WRITE_SPOOL_METADATA_TO_SPOOLMAN":
             raise SpoolMaintenanceError("error.maintenance_confirmation_missing")
 
@@ -640,8 +634,6 @@ class SpoolMaintenanceService:
             return {
                 "status": "completed",
                 "preview_id": preview_id,
-                "preview_only": False,
-                "write_enabled": True,
                 "planned_operations": len(operations),
                 "executed_operations": executed_count,
                 "reused_operations": sum(item["status"] == "reused" for item in results),

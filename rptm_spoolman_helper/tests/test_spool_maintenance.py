@@ -302,7 +302,6 @@ def test_spool_edit_execution_verifies_readback_and_preserved_extra_fields():
     service = SpoolMaintenanceService(
         client=client,
         plan_store=MaintenancePlanStore(ttl_minutes=30),
-        write_enabled=lambda: True,
     )
     request = SpoolMaintenancePreviewRequest(
         spool_id=13,
@@ -344,7 +343,6 @@ def test_spool_edit_noop_cannot_be_executed():
     service = SpoolMaintenanceService(
         client=_MaintenanceClient(catalog),
         plan_store=MaintenancePlanStore(ttl_minutes=30),
-        write_enabled=lambda: True,
     )
     request = SpoolMaintenancePreviewRequest(
         spool_id=13,

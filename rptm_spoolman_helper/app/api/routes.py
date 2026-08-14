@@ -88,6 +88,22 @@ from app.services.supervisor_service import (
 router = APIRouter()
 
 
+async def _spoolmansync_location_sync_enabled() -> bool:
+    """Return whether SpoolmanSync itself currently writes Spoolman locations."""
+    try:
+        payload = await spoolmansync_client.get_settings()
+    except SpoolmanSyncConnectionError:
+        return False
+    return bool(payload.get("sync_spoolman_location"))
+
+
+def _raise_spoolmansync_location_conflict() -> None:
+    raise HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail={"key": "error.spoolmansync_location_sync_conflict", "params": {}},
+    )
+
+
 class LocationSyncExecuteRequest(BaseModel):
     preview_id: str = Field(min_length=20, max_length=128)
     confirmation: Literal["WRITE_LOCATIONS_TO_SPOOLMAN"]
@@ -135,13 +151,6 @@ async def public_settings(
         "default_language": settings.default_language,
         "fallback_language": settings.fallback_language,
         "supported_languages": settings.supported_languages,
-        "preview_only": settings.preview_only,
-        "write_enabled": settings.write_enabled,
-        "executed_operations": capture_execution_service.executed_operations_total,
-        "location_executed_operations": location_sync_service.executed_operations_total,
-        "maintenance_executed_operations": spool_maintenance_service.executed_operations_total,
-        "assignment_executed_operations": spool_assignment_service.executed_operations_total,
-        "location_catalog_executed_operations": location_catalog_service.executed_operations_total,
     }
 
 
@@ -211,27 +220,35 @@ async def home_assistant_spoolmansync_inventory(force: bool = False) -> dict[str
 
 @router.get("/home-assistant/spoolmansync/logs", tags=["home-assistant"])
 async def home_assistant_spoolmansync_logs(lines: int = 400) -> dict[str, Any]:
-    """Return SpoolmanSync logs read-only; content is never filtered or altered."""
+    """Return SpoolmanSync activity events; raw add-on logs are fallback only."""
+    try:
+        structured_payload = await spoolmansync_client.get_activity_logs(
+            limit=min(max(int(lines), 20), 100),
+            filter_name="all",
+        )
+        return {
+            "available": True,
+            "source": structured_payload.get("source"),
+            "logs": "",
+            "entries": structured_payload.get("logs", []),
+            "pagination": structured_payload.get("pagination", {}),
+        }
+    except SpoolmanSyncConnectionError:
+        pass
+
     try:
         addon = await supervisor_client.find_spoolmansync()
         slug = str((addon or {}).get("slug") or (addon or {}).get("id") or "").strip()
         if not slug:
             return {"available": False, "logs": "", "entries": [], "slug": None}
         logs = await supervisor_client.get_addon_logs(slug, lines=lines)
-        structured: list[dict[str, Any]] = []
-        try:
-            structured_payload = await spoolmansync_client.get_activity_logs(
-                limit=min(max(int(lines), 20), 100)
-            )
-            structured = structured_payload.get("logs", [])
-        except SpoolmanSyncConnectionError:
-            structured = []
         return {
             "available": True,
             "slug": slug,
             "name": str((addon or {}).get("name") or "SpoolmanSync"),
             "logs": logs,
-            "entries": structured,
+            "entries": [],
+            "fallback_raw": True,
         }
     except SupervisorConnectionError as exc:
         raise HTTPException(
@@ -288,7 +305,7 @@ def _public_spool_short_link(spool_id: int) -> str:
         )
     parsed = urlsplit(base_url)
     saved_path = parsed.path.rstrip("/")
-    local_paths = {f"/local_{settings.slug}"}
+    local_paths = {f"/local_{settings.slug}", "/local_rptm_spoolman_helper", "/local_rptm_spoolman_helper"}
 
     # The HA stable/local route is useful for opening the dashboard, but it makes
     # QR payloads unnecessarily long and has proven capable of dropping the
@@ -403,15 +420,20 @@ async def helper_spool_label_svg(spool_id: int, request: Request) -> Response:
 async def spoolman_assignment_preview(
     request: SpoolAssignmentPreviewRequest,
 ) -> dict[str, Any]:
-    """Preview a SpoolmanSync-compatible active_tray assignment."""
+    """Validate a SpoolmanSync-compatible active_tray assignment."""
     registry_error = ""
     try:
         catalog = await spoolman_client.get_raw_catalog()
+        if request.destination_type == "location":
+            return spool_assignment_service.build_preview(request, catalog)
+        if await _spoolmansync_location_sync_enabled():
+            _raise_spoolmansync_location_conflict()
+
         exact_active_tray = None
         try:
             exact_active_tray = await ha_tray_registry_service.resolve_active_tray(
-                printer_serial=request.printer_serial,
-                assignment_type=request.assignment_type,
+                printer_serial=str(request.printer_serial or ""),
+                assignment_type=request.assignment_type or "ams",
                 ams_number=request.ams_number,
                 slot_number=request.slot_number,
             )
@@ -439,8 +461,10 @@ async def spoolman_assignment_preview(
 async def spoolman_assignment_execute(
     request: SpoolAssignmentExecuteRequest,
 ) -> dict[str, Any]:
-    """Execute one reviewed active_tray assignment plan."""
+    """Execute one validated active_tray assignment plan."""
     try:
+        if await _spoolmansync_location_sync_enabled():
+            _raise_spoolmansync_location_conflict()
         return await spool_assignment_service.execute(
             request.preview_id, request.confirmation
         )
@@ -450,7 +474,7 @@ async def spoolman_assignment_execute(
                 status.HTTP_409_CONFLICT
                 if exc.key in {"error.preview_expired", "error.preview_already_used"}
                 else status.HTTP_403_FORBIDDEN
-                if exc.key in {"error.write_disabled", "error.assignment_confirmation_missing"}
+                if exc.key in {"error.assignment_confirmation_missing"}
                 else status.HTTP_422_UNPROCESSABLE_ENTITY
             ),
             detail=exc.as_detail(),
@@ -461,7 +485,7 @@ async def spoolman_assignment_execute(
 async def spoolman_location_create_preview(
     request: LocationCreatePreviewRequest,
 ) -> dict[str, Any]:
-    """Preview appending one native Spoolman storage location."""
+    """Validate appending one native Spoolman storage location."""
     try:
         catalog = await spoolman_client.get_raw_catalog()
         return location_catalog_service.build_preview(request.name, catalog)
@@ -478,7 +502,7 @@ async def spoolman_location_create_preview(
 async def spoolman_location_create_execute(
     request: LocationCreateExecuteRequest,
 ) -> dict[str, Any]:
-    """Execute one reviewed native location creation plan."""
+    """Execute one validated native location creation plan."""
     try:
         return await location_catalog_service.execute(
             request.preview_id, request.confirmation
@@ -489,7 +513,7 @@ async def spoolman_location_create_execute(
                 status.HTTP_409_CONFLICT
                 if exc.key in {"error.preview_expired", "error.preview_already_used"}
                 else status.HTTP_403_FORBIDDEN
-                if exc.key in {"error.write_disabled", "error.location_create_confirmation_missing"}
+                if exc.key in {"error.location_create_confirmation_missing"}
                 else status.HTTP_422_UNPROCESSABLE_ENTITY
             ),
             detail=exc.as_detail(),
@@ -498,13 +522,19 @@ async def spoolman_location_create_execute(
 
 @router.post("/spoolman/location-sync/preview", tags=["spoolman", "preview"])
 async def spoolman_location_sync_preview() -> dict[str, Any]:
-    """Preview native location PATCH operations without executing them."""
+    """Prepare native parent-location updates without executing them."""
     try:
+        if await _spoolmansync_location_sync_enabled():
+            _raise_spoolmansync_location_conflict()
         catalog = await spoolman_client.get_raw_catalog()
-        return location_sync_service.build_preview(
-            catalog,
-            helper_settings_service.load(),
-        )
+        preferences = helper_settings_service.load()
+        try:
+            inventory = await spoolmansync_client.get_inventory(force=True)
+            discovered = spoolmansync_client.printer_aliases(inventory)
+            preferences.printer_aliases = {**discovered, **preferences.printer_aliases}
+        except SpoolmanSyncConnectionError:
+            pass
+        return location_sync_service.build_preview(catalog, preferences)
     except (SpoolmanConnectionError, SpoolmanOperationError) as exc:
         _raise_spoolman_http_error(exc)
 
@@ -513,8 +543,10 @@ async def spoolman_location_sync_preview() -> dict[str, Any]:
 async def spoolman_location_sync_execute(
     request: LocationSyncExecuteRequest,
 ) -> dict[str, Any]:
-    """Execute only reviewed native location updates."""
+    """Execute only validated native parent-location updates."""
     try:
+        if await _spoolmansync_location_sync_enabled():
+            _raise_spoolmansync_location_conflict()
         return await location_sync_service.execute(
             request.preview_id,
             request.confirmation,
@@ -525,11 +557,7 @@ async def spoolman_location_sync_execute(
                 status.HTTP_409_CONFLICT
                 if exc.key in {"error.preview_expired", "error.preview_already_used"}
                 else status.HTTP_403_FORBIDDEN
-                if exc.key in {
-                    "error.write_disabled",
-                    "error.location_write_disabled",
-                    "error.location_confirmation_missing",
-                }
+                if exc.key in {"error.location_confirmation_missing"}
                 else status.HTTP_422_UNPROCESSABLE_ENTITY
             ),
             detail=exc.as_detail(),
@@ -593,7 +621,7 @@ async def spoolman_capture_preview(
             # Prepare missing fields/choice values automatically instead of
             # exposing an extra review/enable step in the normal capture UI.
             auto_manage_extra_fields=True,
-            create_missing_locations=preferences.location_create_missing,
+            create_missing_locations=True,
         )
         preview = await virtual_location_assignment_service.apply(
             preview, catalog, preferences, force=True
@@ -612,7 +640,7 @@ async def spoolman_capture_preview(
 async def spoolman_capture_execute(
     request: CaptureExecuteRequest,
 ) -> dict[str, Any]:
-    """Execute one single-use preview when the two write gates are open."""
+    """Execute one single-use server-validated capture plan."""
     try:
         return await capture_execution_service.execute(
             request.preview_id,
@@ -624,7 +652,7 @@ async def spoolman_capture_execute(
                 status.HTTP_409_CONFLICT
                 if exc.key in {"error.preview_expired", "error.preview_already_used"}
                 else status.HTTP_403_FORBIDDEN
-                if exc.key in {"error.write_disabled", "error.write_confirmation_missing"}
+                if exc.key in {"error.write_confirmation_missing"}
                 else status.HTTP_502_BAD_GATEWAY
             ),
             detail=exc.as_detail(),
@@ -635,7 +663,7 @@ async def spoolman_capture_execute(
 async def spoolman_spool_maintenance_preview(
     request: SpoolMaintenancePreviewRequest,
 ) -> dict[str, Any]:
-    """Preview metadata repairs for one existing spool."""
+    """Validate metadata updates for one existing spool."""
     try:
         catalog = await spoolman_client.get_raw_catalog()
         preview = build_spool_maintenance_preview(request, catalog)
@@ -653,7 +681,7 @@ async def spoolman_spool_maintenance_preview(
 async def spoolman_spool_maintenance_execute(
     request: SpoolMaintenanceExecuteRequest,
 ) -> dict[str, Any]:
-    """Execute one reviewed metadata repair preview."""
+    """Execute one validated metadata update plan."""
     try:
         return await spool_maintenance_service.execute(
             request.preview_id,
@@ -665,10 +693,7 @@ async def spoolman_spool_maintenance_execute(
                 status.HTTP_409_CONFLICT
                 if exc.key in {"error.preview_expired", "error.preview_already_used"}
                 else status.HTTP_403_FORBIDDEN
-                if exc.key in {
-                    "error.write_disabled",
-                    "error.maintenance_confirmation_missing",
-                }
+                if exc.key in {"error.maintenance_confirmation_missing"}
                 else status.HTTP_502_BAD_GATEWAY
             ),
             detail=exc.as_detail(),
@@ -699,7 +724,7 @@ async def spoolman_spool_lifecycle_execute(request: SpoolLifecycleExecuteRequest
                 status.HTTP_409_CONFLICT
                 if exc.key in {"error.preview_expired", "error.preview_already_used"}
                 else status.HTTP_403_FORBIDDEN
-                if exc.key in {"error.write_disabled", "error.lifecycle_confirmation_missing"}
+                if exc.key in {"error.lifecycle_confirmation_missing"}
                 else status.HTTP_502_BAD_GATEWAY
             ),
             detail=exc.as_detail(),
@@ -730,7 +755,7 @@ async def spoolman_spool_filament_execute(request: SpoolFilamentChangeExecuteReq
                 status.HTTP_409_CONFLICT
                 if exc.key in {"error.preview_expired", "error.preview_already_used"}
                 else status.HTTP_403_FORBIDDEN
-                if exc.key in {"error.write_disabled", "error.filament_change_confirmation_missing"}
+                if exc.key in {"error.filament_change_confirmation_missing"}
                 else status.HTTP_502_BAD_GATEWAY
             ),
             detail=exc.as_detail(),

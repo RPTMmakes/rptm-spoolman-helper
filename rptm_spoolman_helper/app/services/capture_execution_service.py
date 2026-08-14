@@ -1,4 +1,4 @@
-"""Controlled, single-use execution of validated Spoolman capture previews."""
+"""Controlled, single-use execution of validated Spoolman capture plans."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import re
 import secrets
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Any, Callable
+from typing import Any
 
 from app.core.config import settings
 from app.models.spoolman import CapturePreviewRequest
@@ -56,7 +56,7 @@ class StoredCapturePlan:
 
 
 class CapturePlanStore:
-    """Short-lived in-memory previews that cannot be replayed."""
+    """Short-lived in-memory validation plans that cannot be replayed."""
 
     def __init__(self, ttl_minutes: int = 30) -> None:
         self.ttl = timedelta(minutes=max(ttl_minutes, 1))
@@ -149,11 +149,9 @@ class CaptureExecutionService:
         *,
         client: SpoolmanClient | None = None,
         plan_store: CapturePlanStore | None = None,
-        write_enabled: Callable[[], bool] | None = None,
     ) -> None:
         self.client = client or spoolman_client
-        self.plan_store = plan_store or CapturePlanStore(settings.preview_ttl_minutes)
-        self._write_enabled = write_enabled or (lambda: settings.write_enabled)
+        self.plan_store = plan_store or CapturePlanStore(settings.plan_ttl_minutes)
         self.executed_operations_total = 0
 
     @classmethod
@@ -302,14 +300,13 @@ class CaptureExecutionService:
         fields_ready = bool(check.get("ready", False)) or bool(
             result.get("auto_manage_extra_fields") and check.get("ready_after_repair", False)
         )
-        first_write_allowed = self._controlled_capture_operations_allowed(result)
+        supported_write_scope = self._controlled_capture_operations_allowed(result)
         result.update(
             {
                 "preview_id": plan.preview_id,
                 "preview_expires_at": plan.expires_at.isoformat(),
-                "write_enabled": self._write_enabled(),
-                "first_write_allowed": first_write_allowed,
-                "can_execute": self._write_enabled() and fields_ready and first_write_allowed,
+                "supported_write_scope": supported_write_scope,
+                "can_execute": fields_ready and supported_write_scope,
             }
         )
         return result
@@ -448,8 +445,6 @@ class CaptureExecutionService:
         preview_id: str,
         confirmation: str,
     ) -> dict[str, Any]:
-        if not self._write_enabled():
-            raise CaptureExecutionError("error.write_disabled")
         if confirmation != "WRITE_TO_SPOOLMAN":
             raise CaptureExecutionError("error.write_confirmation_missing")
 
@@ -467,7 +462,7 @@ class CaptureExecutionService:
                 plan.request,
                 catalog,
                 auto_manage_extra_fields=auto_manage_extra_fields,
-                create_missing_locations=preferences.location_create_missing,
+                create_missing_locations=True,
             )
             fresh_preview = await virtual_location_assignment_service.apply(
                 fresh_preview, catalog, preferences, force=True
@@ -650,8 +645,6 @@ class CaptureExecutionService:
             return {
                 "status": "completed",
                 "preview_id": preview_id,
-                "preview_only": False,
-                "write_enabled": True,
                 "planned_operations": len(operations),
                 "executed_operations": executed,
                 "reused_operations": reused,

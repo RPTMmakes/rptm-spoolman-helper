@@ -46,11 +46,13 @@ def test_ams_alias_changes_grouped_location() -> None:
     ) == "Workshop Printer - Filamentstation"
 
 
-def test_helper_preferences_enable_requested_automation_by_default() -> None:
+def test_helper_preferences_default_to_parent_printer_locations() -> None:
     preferences = HelperPreferences()
-    assert preferences.location_create_missing is True
+    assert preferences.location_mode == "printer"
     assert preferences.auto_manage_extra_fields is True
     assert preferences.ams_aliases == {}
+    assert not hasattr(preferences, "location_write_enabled")
+    assert not hasattr(preferences, "location_create_missing")
 
 
 def test_preview_plans_append_only_extra_field_settings() -> None:

@@ -23,13 +23,17 @@ def test_settings_api_builds_stable_public_path_not_ingress_token() -> None:
     assert 'suggested_public_url = f"{forwarded_proto}://{forwarded_host}{ingress_path}"' not in routes
 
 
-def test_settings_page_is_compact_and_location_write_back_is_explained() -> None:
+def test_settings_page_explains_parent_location_sync_without_write_mode() -> None:
     template = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
     css = (ROOT / "app/static/css/app.css").read_text(encoding="utf-8")
     app_js = (ROOT / "app/static/js/app.js").read_text(encoding="utf-8")
     assert 'class="card settings-summary-card"' in template
-    assert 'data-i18n="location.write_back_help"' in template
+    assert 'data-i18n="location.sync_rule_help"' in template
+    assert 'id="sync-location-now"' in template
+    assert 'id="location-write-enabled"' not in template
+    assert 'id="location-create-missing"' not in template
     assert '.settings-grid {' in css
     assert 'grid-template-columns: repeat(2, minmax(0, 1fr));' in css
     assert 'input.value = suggestedQrBaseUrl();' in app_js
-    assert 'syncLocationWriteControls();' in app_js
+    assert 'syncLocationWriteControls' not in app_js
+    assert 'async function syncLocationsNow()' in app_js

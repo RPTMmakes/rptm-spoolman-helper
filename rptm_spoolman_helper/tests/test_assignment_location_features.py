@@ -61,7 +61,7 @@ def test_custom_location_mapping_uses_existing_target() -> None:
     ) == "Überschuss-Lager"
 
 
-def test_location_sync_preview_only_updates_native_location() -> None:
+def test_location_sync_targets_parent_ams_location() -> None:
     raw_catalog = catalog()
     raw_catalog["spools"] = [
         {
@@ -72,19 +72,23 @@ def test_location_sync_preview_only_updates_native_location() -> None:
             "filament": {"name": "PLA Basic - Weiß"},
         }
     ]
-    preview = LocationSyncService(write_enabled=lambda: False).build_preview(
+    preview = LocationSyncService().build_preview(
         raw_catalog,
-        HelperPreferences(location_mode="printer_ams", printer_aliases=TEST_ALIASES),
+        HelperPreferences(
+            location_mode="printer_ams",
+            printer_aliases=TEST_ALIASES,
+            sync_location_mappings={f"{TEST_SERIAL}:ams:1": "Workshop Printer - AMS 1"},
+        ),
     )
     assert preview["planned_operations"] == 1
     operation = preview["operations"][0]
     assert operation["method"] == "PATCH"
     assert operation["target_location"] == "Workshop Printer - AMS 1"
     assert operation["allowed"] is True
-    assert preview["can_execute"] is False
+    assert preview["can_execute"] is True
 
 
-def test_location_sync_can_create_unconfigured_target() -> None:
+def test_location_sync_refuses_unconfigured_mapped_target() -> None:
     raw_catalog = catalog()
     raw_catalog["configured_locations"] = ["Überschuss-Lager"]
     raw_catalog["spools"] = [
@@ -96,13 +100,17 @@ def test_location_sync_can_create_unconfigured_target() -> None:
             "filament": {"name": "PLA Basic - Weiß"},
         }
     ]
-    preview = LocationSyncService(write_enabled=lambda: True).build_preview(
+    preview = LocationSyncService().build_preview(
         raw_catalog,
-        HelperPreferences(location_mode="printer_ams", location_write_enabled=True, printer_aliases=TEST_ALIASES),
+        HelperPreferences(
+            location_mode="printer",
+            printer_aliases=TEST_ALIASES,
+            sync_location_mappings={f"{TEST_SERIAL}:ams:1": "Workshop Printer - AMS 1"},
+        ),
     )
     assert preview["missing_targets"] == ["Workshop Printer - AMS 1"]
-    assert preview["location_setting_operation"]["method"] == "POST"
-    assert preview["can_execute"] is True
+    assert preview["location_setting_operation"] is None
+    assert preview["can_execute"] is False
 
 
 def test_multicolor_preview_uses_spoolman_native_fields() -> None:
@@ -186,7 +194,7 @@ def test_warning_renders_concrete_missing_fields() -> None:
     assert "is_refill" in warning["params"]["fields"]
 
 
-def test_location_sync_blocks_missing_target_when_auto_create_is_disabled() -> None:
+def test_location_sync_requires_explicit_parent_mapping_and_never_uses_tray_name() -> None:
     raw_catalog = catalog()
     raw_catalog["configured_locations"] = ["Überschuss-Lager"]
     raw_catalog["spools"] = [{
@@ -196,15 +204,11 @@ def test_location_sync_blocks_missing_target_when_auto_create_is_disabled() -> N
         "extra": {"active_tray": '"01P00T000000001_AMS_1_tray_2"'},
         "filament": {"name": "PLA Basic - Weiß"},
     }]
-    preview = LocationSyncService(write_enabled=lambda: True).build_preview(
+    plan = LocationSyncService().build_preview(
         raw_catalog,
-        HelperPreferences(
-            location_mode="printer_ams",
-            location_write_enabled=True,
-            location_create_missing=False,
-            printer_aliases=TEST_ALIASES,
-        ),
+        HelperPreferences(location_mode="printer_ams_slot", printer_aliases=TEST_ALIASES),
     )
-    assert preview["missing_targets"] == ["Workshop Printer - AMS 1"]
-    assert preview["location_setting_operation"] is None
-    assert preview["can_execute"] is False
+    assert plan["missing_mappings"] == ["Workshop Printer - AMS 1"]
+    assert plan["location_setting_operation"] is None
+    assert plan["operations"] == []
+    assert plan["can_execute"] is False

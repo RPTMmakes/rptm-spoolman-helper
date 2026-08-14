@@ -13,7 +13,7 @@ def test_maintenance_carrier_change_recalculates_empty_weight():
     assert "updateMaintenanceCarrierWeight(maintenanceCarrier.closest" in SCRIPT
 
 
-def test_maintenance_input_changes_invalidate_stale_preview():
-    assert "function clearMaintenancePreview(panel)" in SCRIPT
-    assert "target.replaceChildren()" in SCRIPT
-    assert "clearMaintenancePreview(panel)" in SCRIPT
+def test_maintenance_uses_direct_save_without_stale_preview_ui():
+    assert "function clearMaintenancePreview(panel)" not in SCRIPT
+    assert "data-maintenance-save" in SCRIPT
+    assert "data-maintenance-preview-target" not in SCRIPT

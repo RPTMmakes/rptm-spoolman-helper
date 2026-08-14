@@ -750,7 +750,7 @@ function newCapturePayload() {
   };
 }
 
-async function requestCapturePreview(payload) {
+async function requestCapturePlan(payload) {
   const response = await fetch(apiUrl("spoolman/capture/preview"), {
     method: "POST",
     cache: "no-store",
@@ -773,17 +773,6 @@ async function requestCaptureExecution(previewId) {
   return readJson(response);
 }
 
-function operationLabel(operation) {
-  if (operation.path.endsWith("/vendor")) return t("capture.op.vendor");
-  if (operation.path.endsWith("/filament")) return t("capture.op.filament");
-  if (operation.path.endsWith("/spool")) return t("capture.op.spool");
-  if (operation.path.includes("/setting/extra_fields_") || operation.path.includes("/field/")) return t("capture.op.extra_fields");
-  if (operation.path.includes("/spool/")) return t("spool.metadata.op_update");
-  if (operation.path.endsWith("/setting/locations")) return t("capture.op.locations");
-  return operation.path;
-}
-
-
 function localText(de, en) {
   return String(document.documentElement.lang || "de").toLowerCase().startsWith("en") ? en : de;
 }
@@ -792,7 +781,7 @@ function normalizedOperationPath(operation) {
   return String(operation?.path || "").replace(/^https?:\/\/[^/]+/i, "").replace(/^\/api\/v1\//, "").replace(/^\//, "");
 }
 
-function isFirstWriteSpoolCreate(operation) {
+function isSpoolCreateOperation(operation) {
   return String(operation?.method || "").toUpperCase() === "POST" && normalizedOperationPath(operation) === "spool";
 }
 
@@ -810,14 +799,14 @@ function isControlledCaptureCreate(operation) {
   ].includes(path) || /^field\/(filament|spool)\/[a-z0-9_]+$/.test(path);
 }
 
-function isFirstWriteSpoolUpdate(operation) {
+function isSpoolUpdateOperation(operation) {
   return String(operation?.method || "").toUpperCase() === "PATCH" && /^spool\/\d+$/.test(normalizedOperationPath(operation));
 }
 
 function isControlledMaintenanceOperation(operation) {
   const method = String(operation?.method || "").toUpperCase();
   const path = normalizedOperationPath(operation);
-  return (method === "POST" && (path === "setting/extra_fields_spool" || /^field\/spool\/[a-z0-9_]+$/.test(path))) || isFirstWriteSpoolUpdate(operation);
+  return (method === "POST" && (path === "setting/extra_fields_spool" || /^field\/spool\/[a-z0-9_]+$/.test(path))) || isSpoolUpdateOperation(operation);
 }
 
 function operationsMatch(preview, predicate) {
@@ -825,22 +814,9 @@ function operationsMatch(preview, predicate) {
   return operations.length > 0 && operations.every(predicate);
 }
 
-function firstWriteBlockedMarkup(kind) {
-  const description = kind === "maintenance"
-    ? localText(
-        "Der erste Schreibblock erlaubt hier ausschließlich die geprüfte Aktualisierung einer vorhandenen Spule.",
-        "The first write stage only permits the reviewed update of an existing spool here.",
-      )
-    : localText(
-        "Freigegeben sind neue Hersteller, neue Filamente und die dazugehörigen Spulen. Fehlende Helper-Zusatzfelder dürfen nach sichtbarer Vorschau ergänzt werden; neue Lagerorte bleiben noch gesperrt.",
-        "New vendors, new filaments and their spools are enabled. Missing Helper extra fields may be added after a visible preview; new locations remain blocked.",
-      );
-  return `<section class="write-gate is-disabled"><div><strong>${captureEscape(localText("Änderung nicht freigegeben", "Change not allowed"))}</strong><p>${captureEscape(description)}</p></div></section>`;
-}
-
 function createdSpoolIds(result) {
   return (result?.results || [])
-    .filter((item) => isFirstWriteSpoolCreate(item) && item.id != null && item.status !== "failed")
+    .filter((item) => isSpoolCreateOperation(item) && item.id != null && item.status !== "failed")
     .map((item) => Number(item.id))
     .filter(Number.isFinite);
 }
@@ -874,7 +850,7 @@ function verifyCaptureWrite(result) {
 function kpiAssetUrl(name) {
   const script = [...document.scripts].find((item) => /\/static\/js\/capture\.js(?:\?|$)/.test(item.src));
   const url = new URL(`../img/kpi/${name}.png`, script?.src || document.baseURI);
-  url.searchParams.set("v", "1.0.0-r3");
+  url.searchParams.set("v", "1.0.0.1");
   return url.href;
 }
 
@@ -906,24 +882,18 @@ function applyDashboardKpiImages() {
   });
 }
 
-function captureWriteBlockReason(preview) {
-  if (!preview?.write_enabled) {
-    return localText(
-      "Spoolman-Schreibzugriff ist für diese Installation nicht verfügbar.",
-      "Spoolman write access is not available for this installation.",
-    );
-  }
-  if (!preview.first_write_allowed || !operationsMatch(preview, isControlledCaptureCreate)) {
+function captureWriteBlockReason(plan) {
+  if (!plan?.supported_write_scope || !operationsMatch(plan, isControlledCaptureCreate)) {
     return localText(
       "Die angeforderte Änderung gehört nicht zu den vom Helper unterstützten Schreiboperationen.",
       "The requested change is not part of the write operations supported by the Helper.",
     );
   }
-  const invalid = Object.entries(preview.extra_field_check?.invalid || {})
+  const invalid = Object.entries(plan.extra_field_check?.invalid || {})
     .flatMap(([entity, values]) => values.map((value) => `${entity}: ${value}`));
-  const missing = Object.entries(preview.extra_field_check?.missing || {})
+  const missing = Object.entries(plan.extra_field_check?.missing || {})
     .flatMap(([entity, keys]) => keys.map((key) => `${entity}: ${key}`));
-  const repairs = Object.entries(preview.extra_field_check?.repairs || {})
+  const repairs = Object.entries(plan.extra_field_check?.repairs || {})
     .flatMap(([entity, values]) => values.map((item) => `${entity}: ${item.key}`));
   const details = [...invalid, ...missing, ...repairs].join(" · ");
   return details
@@ -936,11 +906,11 @@ function captureResultHasWrites(result) {
 }
 
 async function executeCapturePayload(payload) {
-  const preview = await requestCapturePreview(payload);
-  if (!preview.can_execute || !preview.first_write_allowed || !operationsMatch(preview, isControlledCaptureCreate)) {
-    throw new Error(captureWriteBlockReason(preview));
+  const plan = await requestCapturePlan(payload);
+  if (!plan.can_execute || !plan.supported_write_scope || !operationsMatch(plan, isControlledCaptureCreate)) {
+    throw new Error(captureWriteBlockReason(plan));
   }
-  const result = await requestCaptureExecution(preview.preview_id);
+  const result = await requestCaptureExecution(plan.preview_id);
   await loadRuntime();
   await loadSpoolman(false);
   if (!verifyCaptureWrite(result)) {
@@ -1238,8 +1208,7 @@ function maintenancePanelMarkup(spool) {
         <label><span>${captureEscape(localText("Chargennummer", "Lot number"))}</span><input data-maintenance-lot maxlength="64" value="${captureEscape(spool.lot_nr || "")}"></label>
         <label><span>${captureEscape(localText("Kommentar", "Comment"))}</span><input data-maintenance-comment maxlength="1024" value="${captureEscape(spool.comment || "")}"></label>
       </div>
-      <div class="dialog-actions"><button class="primary-button" type="button" data-maintenance-preview>${captureEscape(t("spool.metadata.preview_button"))}</button></div>
-      <div class="spool-maintenance-preview" data-maintenance-preview-target hidden></div>
+      <div class="dialog-actions"><button class="primary-button" type="button" data-maintenance-save>${captureEscape(t("spool.metadata.execute_button"))}</button></div>
     </div>
   </section>`;
 }
@@ -1291,14 +1260,6 @@ function updateMaintenanceRemainingFields(panel) {
     result.textContent = calculation.text;
     result.classList.toggle("is-error", !calculation.valid);
   }
-  clearMaintenancePreview(panel);
-}
-
-function clearMaintenancePreview(panel) {
-  const target = panel?.querySelector("[data-maintenance-preview-target]");
-  if (!target) return;
-  target.hidden = true;
-  target.replaceChildren();
 }
 
 function updateMaintenanceCarrierWeight(panel) {
@@ -1314,7 +1275,6 @@ function updateMaintenanceCarrierWeight(panel) {
   weight.value = String(total);
   setWeightSource(source, preset, true);
   updateMaintenanceRemainingFields(panel);
-  clearMaintenancePreview(panel);
 }
 
 function toggleMaintenanceFields(panel) {
@@ -1333,10 +1293,9 @@ function toggleMaintenanceFields(panel) {
     weight.value = String(Number(state.catalog?.default_refill_core_weight || 26));
   }
   updateMaintenanceRemainingFields(panel);
-  clearMaintenancePreview(panel);
 }
 
-async function requestSpoolMaintenancePreview(payload) {
+async function requestSpoolMaintenancePlan(payload) {
   const response = await fetch(apiUrl("spoolman/spool-maintenance/preview"), {
     method: "POST",
     cache: "no-store",
@@ -1359,31 +1318,10 @@ async function requestSpoolMaintenanceExecution(previewId) {
   return readJson(response);
 }
 
-function maintenanceWriteGateMarkup(preview) {
-  if (preview.no_changes) {
-    return `<section class="write-gate is-disabled"><div><strong>${captureEscape(localText("Keine Änderung", "No change"))}</strong><p>${captureEscape(localText("Die gewählten Werte entsprechen bereits Spoolman.", "The selected values already match Spoolman."))}</p></div><span class="preview-safety-badge">0 operations</span></section>`;
-  }
-  if (!preview.write_enabled) {
-    return `<section class="write-gate is-disabled"><div><strong>${captureEscape(t("spool.metadata.write_title"))}</strong><p>${captureEscape(t("capture.write_disabled_config"))}</p></div></section>`;
-  }
-  if (!preview.can_execute || !operationsMatch(preview, isControlledMaintenanceOperation)) return firstWriteBlockedMarkup("maintenance");
-  return `<section class="write-gate is-enabled"><div><strong>${captureEscape(t("spool.metadata.write_title"))}</strong><p>${captureEscape(t("spool.metadata.write_description"))}</p></div><button class="primary-button" type="button" data-maintenance-execute="${captureEscape(preview.preview_id)}" data-maintenance-expected-remaining="${preview.spool?.remaining_weight == null ? "" : captureEscape(preview.spool.remaining_weight)}">${captureEscape(t("spool.metadata.execute_button"))}</button></section>`;
-}
-
-function renderMaintenancePreview(target, preview) {
-  const operations = (preview.operations || []).map((operation, index) => `<tr><td>${index + 1}</td><td><span class="method-badge">${captureEscape(operation.method)}</span></td><td>${captureEscape(operationLabel(operation))}</td><td><code>${captureEscape(operation.path)}</code></td><td><span class="not-executed">${captureEscape(t("capture.not_executed"))}</span></td></tr>`).join("");
-  target.hidden = false;
-  const preserved = preview.spool?.preserved_extra_keys || [];
-  const preservation = preserved.length
-    ? `<p class="muted small-copy">${captureEscape(localText("Unverändert erhaltene Extra-Felder", "Preserved extra fields"))}: <code>${captureEscape(preserved.join(", "))}</code></p>`
-    : "";
-  target.innerHTML = `<section class="preview-operations"><header><div><h3>${captureEscape(t("spool.metadata.preview_title"))}</h3><p>${captureEscape(t("spool.metadata.preview_description"))}</p></div></header>${preservation}<div class="table-wrap"><table><thead><tr><th>#</th><th>${captureEscape(t("capture.method"))}</th><th>${captureEscape(t("capture.action"))}</th><th>${captureEscape(t("capture.endpoint"))}</th><th>${captureEscape(t("capture.status"))}</th></tr></thead><tbody>${operations}</tbody></table></div><details><summary>${captureEscape(t("capture.show_payloads"))}</summary><pre>${captureEscape(JSON.stringify(preview.operations, null, 2))}</pre></details></section>${maintenanceWriteGateMarkup(preview)}`;
-}
-
-async function buildMaintenancePreview(panel) {
-  const kind = panel.querySelector("[data-maintenance-kind]")?.value || "";
+async function saveMaintenance(panel, button = null) {
+  const kind = panel?.querySelector("[data-maintenance-kind]")?.value || "";
   if (!kind) {
-    panel.querySelector("[data-maintenance-kind]").reportValidity();
+    panel?.querySelector("[data-maintenance-kind]")?.reportValidity();
     return;
   }
   const location = panel.querySelector("[data-maintenance-location]");
@@ -1401,52 +1339,44 @@ async function buildMaintenancePreview(panel) {
     showToast(remainingCalculation.text, true);
     return;
   }
-  const button = panel.querySelector("[data-maintenance-preview]");
-  button.disabled = true;
+
+  const spoolId = Number(panel.dataset.spoolId);
+  const expectedLocation = location.value;
+  const expectedRefill = kind !== "original_spool";
+  const expectedForm = { original_spool: "Originalspule", refill_mounted: "Refill auf Träger", refill_unopened: "Ungeöffnetes Refill", respooled: "Umgespulte Rolle" }[kind];
+  const expectedCarrier = carrier?.value || "";
+  const expectedWeight = Number(weight.value || 0);
+  const expectedWeightSource = panel.querySelector("[data-maintenance-weight-source]")?.value === "estimated" ? "Geschätzt" : "Gemessen";
+  const expectedCoreSystem = panel.querySelector("[data-maintenance-core-system]")?.value.trim() || "";
+
+  if (button) button.disabled = true;
   try {
-    const preview = await requestSpoolMaintenancePreview({
-      spool_id: Number(panel.dataset.spoolId),
-      location: location.value,
-      is_refill: kind !== "original_spool",
-      spool_form: {
-        original_spool: "Originalspule",
-        refill_mounted: "Refill auf Träger",
-        refill_unopened: "Ungeöffnetes Refill",
-        respooled: "Umgespulte Rolle",
-      }[kind],
-      carrier_type: needsCarrier ? carrier.value : null,
-      spool_weight: Number(weight.value),
+    // The validated single-use plan stays server-side as a safety boundary,
+    // but normal editing is one direct save action in the UI.
+    const plan = await requestSpoolMaintenancePlan({
+      spool_id: spoolId,
+      location: expectedLocation,
+      is_refill: expectedRefill,
+      spool_form: expectedForm,
+      carrier_type: needsCarrier ? expectedCarrier : null,
+      spool_weight: expectedWeight,
       spool_weight_source: panel.querySelector("[data-maintenance-weight-source]")?.value || "measured",
       remaining_weight_mode: remainingMode,
       remaining_weight_value: remainingMode === "keep" ? null : Number(remainingInput.value),
-      core_system: panel.querySelector("[data-maintenance-core-system]")?.value.trim() || null,
+      core_system: expectedCoreSystem || null,
       lot_nr: panel.querySelector("[data-maintenance-lot]")?.value.trim() || null,
       comment: panel.querySelector("[data-maintenance-comment]")?.value.trim() || null,
     });
-    renderMaintenancePreview(panel.querySelector("[data-maintenance-preview-target]"), preview);
-  } catch (error) {
-    showToast(error.message, true);
-  } finally {
-    button.disabled = false;
-  }
-}
+    if (plan.no_changes || !plan.operations?.length) {
+      showToast(localText("Keine Änderung nötig.", "No changes needed."));
+      return;
+    }
+    if (!plan.can_execute || !operationsMatch(plan, isControlledMaintenanceOperation)) {
+      throw new Error(localText("Diese Änderung wurde von der internen Sicherheitsprüfung abgelehnt.", "This change was rejected by the internal safety check."));
+    }
 
-async function executeMaintenancePreview(button) {
-  const panel = button.closest("[data-maintenance-panel]");
-  const spoolId = Number(panel?.dataset.spoolId);
-  const expectedLocation = panel?.querySelector("[data-maintenance-location]")?.value || "";
-  const expectedKind = panel?.querySelector("[data-maintenance-kind]")?.value || "original_spool";
-  const expectedRefill = expectedKind !== "original_spool";
-  const expectedForm = { original_spool: "Originalspule", refill_mounted: "Refill auf Träger", refill_unopened: "Ungeöffnetes Refill", respooled: "Umgespulte Rolle" }[expectedKind];
-  const expectedCarrier = panel?.querySelector("[data-maintenance-carrier]")?.value || "";
-  const expectedWeight = Number(panel?.querySelector("[data-maintenance-weight]")?.value || 0);
-  const expectedWeightSource = panel?.querySelector("[data-maintenance-weight-source]")?.value === "estimated" ? "Geschätzt" : "Gemessen";
-  const expectedCoreSystem = panel?.querySelector("[data-maintenance-core-system]")?.value.trim() || "";
-  const expectedRemainingRaw = button.dataset.maintenanceExpectedRemaining || "";
-  const expectedRemaining = expectedRemainingRaw === "" ? null : Number(expectedRemainingRaw);
-  button.disabled = true;
-  try {
-    await requestSpoolMaintenanceExecution(button.dataset.maintenanceExecute);
+    const expectedRemaining = plan.spool?.remaining_weight == null ? null : Number(plan.spool.remaining_weight);
+    await requestSpoolMaintenanceExecution(plan.preview_id);
     await loadRuntime();
     await loadSpoolman(false);
     const reloaded = (state.spools || []).find((spool) => Number(spool.id) === spoolId);
@@ -1454,7 +1384,7 @@ async function executeMaintenancePreview(button) {
       && reloaded.location === expectedLocation
       && Boolean(reloaded.is_refill) === expectedRefill
       && reloaded.spool_form === expectedForm
-      && (expectedKind === "refill_unopened" || reloaded.carrier_type === expectedCarrier)
+      && (kind === "refill_unopened" || reloaded.carrier_type === expectedCarrier)
       && Number(reloaded.spool_weight || 0) === expectedWeight
       && String(reloaded.spool_weight_source || "") === expectedWeightSource
       && String(reloaded.core_system || "") === expectedCoreSystem
@@ -1466,10 +1396,11 @@ async function executeMaintenancePreview(button) {
       ));
     }
     showToast(t("spool.metadata.execution_complete"));
-    document.getElementById("spool-detail-dialog").close();
+    document.getElementById("spool-detail-dialog")?.close();
   } catch (error) {
     showToast(error.message, true);
-    button.disabled = false;
+  } finally {
+    if (button?.isConnected) button.disabled = false;
   }
 }
 
@@ -1635,7 +1566,7 @@ async function loadSpoolShare(spoolId) {
   try {
     const response = await fetch(apiUrl(`helper/spools/${spoolId}/share`), { cache: "no-store" });
     const share = await readJson(response);
-    target.innerHTML = `<div class="spool-share-copy"><strong>${captureEscape(localText("Etikett & QR-Code", "Label & QR code"))}</strong><p>${captureEscape(localText("Der Helper erzeugt aus dem stabilen Link ein druckbares SVG-Etikett. Größe, Inhalt und QR-Position kannst du bearbeiten.", "The Helper turns the stable link into a printable SVG label. You can edit its size, content and QR position."))}</p><input readonly value="${captureEscape(share.url)}" data-spool-share-input><div class="dialog-actions"><button class="secondary-button" type="button" data-copy-spool-link="${captureEscape(share.url)}">${captureEscape(localText("Link kopieren", "Copy link"))}</button><a class="secondary-button" href="${captureEscape(apiUrl(share.qr_svg_url))}" target="_blank" rel="noreferrer">${captureEscape(localText("QR-Code öffnen", "Open QR code"))}</a><button class="primary-button" type="button" data-open-label-editor="${captureEscape(spoolId)}">${captureEscape(localText("Etikett gestalten", "Design label"))}</button></div></div>`;
+    target.innerHTML = `<div class="spool-share-copy"><strong>${captureEscape(localText("Etikett & QR-Code", "Label & QR code"))}</strong><p>${captureEscape(localText("Der Helper erzeugt aus dem stabilen Link ein druckbares SVG-Etikett. Größe, Inhalt und QR-Position kannst du bearbeiten.", "The Helper turns the stable link into a printable SVG label. You can edit its size, content and QR position."))}</p><input readonly value="${captureEscape(share.short_url || share.url)}" data-spool-share-input><div class="dialog-actions"><button class="secondary-button" type="button" data-copy-spool-link="${captureEscape(share.short_url || share.url)}">${captureEscape(localText("Link kopieren", "Copy link"))}</button><a class="secondary-button" href="${captureEscape(apiUrl(share.qr_svg_url))}" target="_blank" rel="noreferrer">${captureEscape(localText("QR-Code öffnen", "Open QR code"))}</a><button class="primary-button" type="button" data-open-label-editor="${captureEscape(spoolId)}">${captureEscape(localText("Etikett gestalten", "Design label"))}</button></div></div>`;
   } catch (error) {
     target.innerHTML = `<div class="spool-share-error"><strong>${captureEscape(localText("Direktlink noch nicht verfügbar", "Direct link not available yet"))}</strong><p>${captureEscape(error.message)}</p><button class="secondary-button" type="button" data-open-qr-settings>${captureEscape(localText("Adresse in Einstellungen festlegen", "Set address in settings"))}</button></div>`;
   }
@@ -1643,20 +1574,19 @@ async function loadSpoolShare(spoolId) {
 
 function lifecyclePanelMarkup(spool) {
   const archiveAction = spool.archived
-    ? `<button class="secondary-button" type="button" data-lifecycle-preview="restore">${captureEscape(localText("Spule wieder aktivieren", "Restore spool"))}</button>`
-    : `<label class="checkbox-setting"><input type="checkbox" data-archive-zero><span>${captureEscape(localText("Beim Archivieren Restbestand auf 0 g setzen", "Set remaining stock to 0 g when archiving"))}</span></label><button class="secondary-button" type="button" data-lifecycle-preview="archive">${captureEscape(localText("Spule archivieren", "Archive spool"))}</button>`;
+    ? `<button class="secondary-button" type="button" data-lifecycle-action="restore">${captureEscape(localText("Spule wieder aktivieren", "Restore spool"))}</button>`
+    : `<label class="checkbox-setting"><input type="checkbox" data-archive-zero><span>${captureEscape(localText("Beim Archivieren Restbestand auf 0 g setzen", "Set remaining stock to 0 g when archiving"))}</span></label><button class="secondary-button" type="button" data-lifecycle-action="archive">${captureEscape(localText("Spule archivieren", "Archive spool"))}</button>`;
   const sameFilamentCount = state.spools.filter((item) => Number(item.filament_id) === Number(spool.filament_id)).length;
   const orphanCleanup = sameFilamentCount === 1
     ? `<label class="checkbox-setting danger-option"><input type="checkbox" data-delete-orphan-filament><span>${captureEscape(localText("Wenn danach unbenutzt: Filament-/Farbdatensatz ebenfalls löschen", "If unused afterwards: also delete the filament/color record"))}</span></label>`
     : "";
   return `<section class="spool-lifecycle-panel" data-lifecycle-panel data-spool-id="${captureEscape(spool.id)}">
     <header><strong>${captureEscape(localText("Lebenszyklus", "Lifecycle"))}</strong><p>${captureEscape(localText("Archivieren ist der normale Weg für aufgebrauchte, verschenkte oder beschädigte Rollen. Löschen ist nur für Fehl- und Testeinträge gedacht.", "Archiving is the normal path for empty, given-away or damaged spools. Delete is intended only for mistakes and test entries."))}</p></header>
-    <div class="lifecycle-actions">${archiveAction}${orphanCleanup}<button class="secondary-button danger-button" type="button" data-lifecycle-preview="delete">${captureEscape(localText("Spule endgültig löschen", "Delete spool permanently"))}</button></div>
-    <div class="capture-preview compact-preview" data-lifecycle-preview-target hidden></div>
+    <div class="lifecycle-actions">${archiveAction}${orphanCleanup}<button class="secondary-button danger-button" type="button" data-lifecycle-action="delete">${captureEscape(localText("Spule endgültig löschen", "Delete spool permanently"))}</button></div>
   </section>`;
 }
 
-async function requestLifecyclePreview(payload) {
+async function requestLifecyclePlan(payload) {
   const response = await fetch(apiUrl("spoolman/spool-lifecycle/preview"), {
     method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
   });
@@ -1671,41 +1601,47 @@ async function requestLifecycleExecution(previewId) {
   return readJson(response);
 }
 
-function renderLifecyclePreview(target, preview) {
-  const destructive = preview.action === "delete";
-  const rows = (preview.operations || []).map((operation) => `<tr><td><span class="method-badge">${captureEscape(operation.method)}</span></td><td><code>${captureEscape(operation.path)}</code></td><td><span class="not-executed">${captureEscape(t("capture.not_executed"))}</span></td></tr>`).join("");
-  const removesFilament = (preview.operations || []).some((operation) => String(operation.path || "").includes("/filament/"));
-  target.hidden = false;
-  target.innerHTML = `<section class="preview-operations ${destructive ? "danger-preview" : ""}"><header><div><h3>${captureEscape(destructive ? localText("Endgültiges Löschen prüfen", "Review permanent deletion") : localText("Änderung prüfen", "Review change"))}</h3><p>#${captureEscape(preview.spool.id)} · ${captureEscape(preview.spool.vendor_name)} · ${captureEscape(preview.spool.filament_name)} · ${formatWeight(preview.spool.remaining_weight)}</p></div></header><div class="table-wrap"><table><thead><tr><th>${captureEscape(t("capture.method"))}</th><th>${captureEscape(t("capture.endpoint"))}</th><th>${captureEscape(t("capture.status"))}</th></tr></thead><tbody>${rows}</tbody></table></div>${removesFilament ? `<p class="danger-copy">${captureEscape(localText("Auch der danach unbenutzte Filament-/Farbdatensatz wird gelöscht.", "The filament/color record that becomes unused will also be deleted."))}</p>` : ""}${destructive ? `<p class="danger-copy">${captureEscape(localText("Diese Aktion kann nicht rückgängig gemacht werden.", "This action cannot be undone."))}</p>` : ""}</section>${preview.write_enabled && preview.can_execute ? (destructive ? `<section class="write-gate is-enabled"><label class="write-confirm"><input type="checkbox" data-lifecycle-confirm><span>${captureEscape(localText("Ich möchte diese Löschoperation(en) endgültig ausführen.", "I want to permanently execute these delete operation(s)."))}</span></label><button class="danger-button" type="button" data-lifecycle-execute="${captureEscape(preview.preview_id)}" data-lifecycle-action="${captureEscape(preview.action)}" disabled>${captureEscape(localText("Endgültig löschen", "Delete permanently"))}</button></section>` : `<section class="write-gate is-enabled"><button class="primary-button" type="button" data-lifecycle-execute="${captureEscape(preview.preview_id)}" data-lifecycle-action="${captureEscape(preview.action)}">${captureEscape(localText("Ausführen", "Execute"))}</button></section>`) : `<section class="write-gate is-disabled"><strong>${captureEscape(localText("Schreiben deaktiviert", "Write disabled"))}</strong></section>`}`;
-}
-
-async function buildLifecyclePreview(button) {
+async function saveLifecycle(button) {
   const panel = button.closest("[data-lifecycle-panel]");
-  const action = button.dataset.lifecyclePreview;
-  try {
-    const preview = await requestLifecyclePreview({
-      spool_id: Number(panel.dataset.spoolId), action,
-      set_remaining_zero: action === "archive" && Boolean(panel.querySelector("[data-archive-zero]")?.checked),
-      delete_orphan_filament: action === "delete" && Boolean(panel.querySelector("[data-delete-orphan-filament]")?.checked),
-    });
-    renderLifecyclePreview(panel.querySelector("[data-lifecycle-preview-target]"), preview);
-  } catch (error) {
-    showToast(error.message, true);
-  }
-}
-
-async function executeLifecycle(button) {
   const action = button.dataset.lifecycleAction;
-  if (action === "delete" && !window.confirm(localText("Spule wirklich endgültig löschen?", "Really permanently delete this spool?"))) return;
+  if (!panel || !action) return;
+  const deleteOrphan = action === "delete" && Boolean(panel.querySelector("[data-delete-orphan-filament]")?.checked);
+  if (action === "delete") {
+    const message = deleteOrphan
+      ? localText(
+          "Spule wirklich endgültig löschen? Der danach unbenutzte Filament-/Farbdatensatz wird ebenfalls gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.",
+          "Really permanently delete this spool? The filament/color record that becomes unused will also be deleted. This cannot be undone.",
+        )
+      : localText(
+          "Spule wirklich endgültig löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
+          "Really permanently delete this spool? This action cannot be undone.",
+        );
+    if (!window.confirm(message)) return;
+  }
+
   button.disabled = true;
   try {
-    await requestLifecycleExecution(button.dataset.lifecycleExecute);
+    const plan = await requestLifecyclePlan({
+      spool_id: Number(panel.dataset.spoolId),
+      action,
+      set_remaining_zero: action === "archive" && Boolean(panel.querySelector("[data-archive-zero]")?.checked),
+      delete_orphan_filament: deleteOrphan,
+    });
+    if (!plan.operations?.length) {
+      showToast(localText("Keine Änderung nötig.", "No changes needed."));
+      return;
+    }
+    if (!plan.can_execute) {
+      throw new Error(localText("Diese Änderung wurde von der internen Sicherheitsprüfung abgelehnt.", "This change was rejected by the internal safety check."));
+    }
+    await requestLifecycleExecution(plan.preview_id);
     await loadSpoolman(false);
-    document.getElementById("spool-detail-dialog").close();
+    document.getElementById("spool-detail-dialog")?.close();
     showToast(action === "delete" ? localText("Spule gelöscht", "Spool deleted") : action === "archive" ? localText("Spule archiviert", "Spool archived") : localText("Spule wieder aktiviert", "Spool restored"));
   } catch (error) {
     showToast(error.message, true);
-    button.disabled = false;
+  } finally {
+    if (button?.isConnected) button.disabled = false;
   }
 }
 
@@ -1736,8 +1672,7 @@ function filamentCorrectionPanelMarkup(spool) {
         <label data-filament-change-direction-wrap hidden><span>${captureEscape(localText("Mehrfarbentyp", "Multi-color type"))}</span><select data-filament-change-direction><option value="coaxial">Coaxial</option><option value="longitudinal">Longitudinal</option></select></label>
       </div>
       ${orphanCleanup}
-      <div class="capture-actions"><span></span><button class="secondary-button" type="button" data-filament-change-preview>${captureEscape(localText("Korrektur prüfen", "Review correction"))}</button></div>
-      <div class="capture-preview compact-preview" data-filament-change-preview-target hidden></div>
+      <div class="capture-actions"><span></span><button class="primary-button" type="button" data-filament-change-save>${captureEscape(localText("Korrektur speichern", "Save correction"))}</button></div>
     </div>
   </section>`;
 }
@@ -1772,7 +1707,7 @@ function toggleCorrectionNewColor(panel) {
   panel.querySelector("[data-filament-change-direction-wrap]").hidden = !multi;
 }
 
-async function requestFilamentChangePreview(payload) {
+async function requestFilamentChangePlan(payload) {
   const response = await fetch(apiUrl("spoolman/spool-filament/preview"), { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
   return readJson(response);
 }
@@ -1782,18 +1717,18 @@ async function requestFilamentChangeExecution(previewId) {
   return readJson(response);
 }
 
-function renderFilamentChangePreview(target, preview) {
-  const operations = (preview.operations || []).map((operation, index) => `<tr><td>${index + 1}</td><td><span class="method-badge">${captureEscape(operation.method)}</span></td><td><code>${captureEscape(operation.path)}</code></td><td><span class="not-executed">${captureEscape(t("capture.not_executed"))}</span></td></tr>`).join("");
-  target.hidden = false;
-  target.innerHTML = `<section class="preview-operations"><header><div><h3>${captureEscape(localText("Filament-Korrektur prüfen", "Review filament correction"))}</h3><p>${captureEscape(preview.spool.current_filament_name)} → ${captureEscape(preview.spool.target_filament_name)}</p></div></header><div class="table-wrap"><table><thead><tr><th>#</th><th>${captureEscape(t("capture.method"))}</th><th>${captureEscape(t("capture.endpoint"))}</th><th>${captureEscape(t("capture.status"))}</th></tr></thead><tbody>${operations}</tbody></table></div></section>${preview.write_enabled && preview.can_execute ? `<section class="write-gate is-enabled"><button class="primary-button" type="button" data-filament-change-execute="${captureEscape(preview.preview_id)}">${captureEscape(localText("Korrektur ausführen", "Apply correction"))}</button></section>` : ""}`;
-}
-
-async function buildFilamentChangePreview(panel) {
+async function saveFilamentChange(panel, button = null) {
   const line = selectedCorrectionLine(panel);
-  const value = panel.querySelector("[data-filament-change-color]")?.value || "";
+  const value = panel?.querySelector("[data-filament-change-color]")?.value || "";
   if (!line || !value) return;
   const isNew = value === NEW_COLOR_VALUE;
   const mode = panel.querySelector("[data-filament-change-mode]")?.value || "single";
+  const cleanupSource = Boolean(panel.querySelector("[data-filament-change-cleanup-source]")?.checked);
+  if (cleanupSource && !window.confirm(localText(
+    "Der alte Filament-/Farbdatensatz wird gelöscht, falls er nach der Korrektur nicht mehr verwendet wird. Fortfahren?",
+    "The old filament/color record will be deleted if it is no longer used after the correction. Continue?",
+  ))) return;
+
   const payload = {
     spool_id: Number(panel.dataset.spoolId),
     target_filament_id: isNew ? null : Number(value),
@@ -1803,26 +1738,26 @@ async function buildFilamentChangePreview(panel) {
     color_hex: isNew ? String(panel.querySelector("[data-filament-change-primary]")?.value || "#808080").replace("#", "") : null,
     secondary_color_hex: isNew && mode === "multi" ? String(panel.querySelector("[data-filament-change-secondary]")?.value || "#FFFFFF").replace("#", "") : null,
     multi_color_direction: isNew && mode === "multi" ? panel.querySelector("[data-filament-change-direction]")?.value || "coaxial" : null,
-    delete_orphan_source_filament: Boolean(panel.querySelector("[data-filament-change-cleanup-source]")?.checked),
+    delete_orphan_source_filament: cleanupSource,
   };
+  if (button) button.disabled = true;
   try {
-    const preview = await requestFilamentChangePreview(payload);
-    renderFilamentChangePreview(panel.querySelector("[data-filament-change-preview-target]"), preview);
-  } catch (error) {
-    showToast(error.message, true);
-  }
-}
-
-async function executeFilamentChange(button) {
-  button.disabled = true;
-  try {
-    await requestFilamentChangeExecution(button.dataset.filamentChangeExecute);
+    const plan = await requestFilamentChangePlan(payload);
+    if (!plan.operations?.length) {
+      showToast(localText("Keine Änderung nötig.", "No changes needed."));
+      return;
+    }
+    if (!plan.can_execute) {
+      throw new Error(localText("Diese Änderung wurde von der internen Sicherheitsprüfung abgelehnt.", "This change was rejected by the internal safety check."));
+    }
+    await requestFilamentChangeExecution(plan.preview_id);
     await loadSpoolman(false);
-    document.getElementById("spool-detail-dialog").close();
+    document.getElementById("spool-detail-dialog")?.close();
     showToast(localText("Filament/Farbe korrigiert", "Filament/color corrected"));
   } catch (error) {
     showToast(error.message, true);
-    button.disabled = false;
+  } finally {
+    if (button?.isConnected) button.disabled = false;
   }
 }
 
@@ -1985,15 +1920,8 @@ function bindCaptureEvents() {
     if (maintenanceKind) toggleMaintenanceFields(maintenanceKind.closest("[data-maintenance-panel]"));
     const maintenanceCarrier = event.target.closest("[data-maintenance-carrier]");
     if (maintenanceCarrier) updateMaintenanceCarrierWeight(maintenanceCarrier.closest("[data-maintenance-panel]"));
-    const maintenanceSource = event.target.closest("[data-maintenance-weight-source]");
-    if (maintenanceSource) clearMaintenancePreview(maintenanceSource.closest("[data-maintenance-panel]"));
     const maintenanceRemainingMode = event.target.closest("[data-maintenance-remaining-mode]");
     if (maintenanceRemainingMode) updateMaintenanceRemainingFields(maintenanceRemainingMode.closest("[data-maintenance-panel]"));
-    const lifecycleConfirm = event.target.closest("[data-lifecycle-confirm]");
-    if (lifecycleConfirm) {
-      const button = lifecycleConfirm.closest(".write-gate")?.querySelector("[data-lifecycle-execute]");
-      if (button) button.disabled = !lifecycleConfirm.checked;
-    }
     const filamentChangeLine = event.target.closest("[data-filament-change-line]");
     if (filamentChangeLine) populateCorrectionColors(filamentChangeLine.closest("[data-filament-change-panel]"));
     const filamentChangeColor = event.target.closest("[data-filament-change-color]");
@@ -2066,14 +1994,9 @@ function bindCaptureEvents() {
       if (list && !list.children.length) list.appendChild(newRefillColorRow());
       return;
     }
-    const lifecyclePreview = event.target.closest("[data-lifecycle-preview]");
-    if (lifecyclePreview) {
-      buildLifecyclePreview(lifecyclePreview);
-      return;
-    }
-    const lifecycleExecute = event.target.closest("[data-lifecycle-execute]");
-    if (lifecycleExecute) {
-      executeLifecycle(lifecycleExecute);
+    const lifecycleAction = event.target.closest("[data-lifecycle-action]");
+    if (lifecycleAction) {
+      saveLifecycle(lifecycleAction);
       return;
     }
     const filamentChangeToggle = event.target.closest("[data-filament-change-toggle]");
@@ -2087,14 +2010,9 @@ function bindCaptureEvents() {
       }
       return;
     }
-    const filamentChangePreview = event.target.closest("[data-filament-change-preview]");
-    if (filamentChangePreview) {
-      buildFilamentChangePreview(filamentChangePreview.closest("[data-filament-change-panel]"));
-      return;
-    }
-    const filamentChangeExecute = event.target.closest("[data-filament-change-execute]");
-    if (filamentChangeExecute) {
-      executeFilamentChange(filamentChangeExecute);
+    const filamentChangeSave = event.target.closest("[data-filament-change-save]");
+    if (filamentChangeSave) {
+      saveFilamentChange(filamentChangeSave.closest("[data-filament-change-panel]"), filamentChangeSave);
       return;
     }
     const maintenanceToggle = event.target.closest("[data-maintenance-toggle]");
@@ -2107,14 +2025,9 @@ function bindCaptureEvents() {
       }
       return;
     }
-    const maintenancePreview = event.target.closest("[data-maintenance-preview]");
-    if (maintenancePreview) {
-      buildMaintenancePreview(maintenancePreview.closest("[data-maintenance-panel]"));
-      return;
-    }
-    const maintenanceExecute = event.target.closest("[data-maintenance-execute]");
-    if (maintenanceExecute) {
-      executeMaintenancePreview(maintenanceExecute);
+    const maintenanceSave = event.target.closest("[data-maintenance-save]");
+    if (maintenanceSave) {
+      saveMaintenance(maintenanceSave.closest("[data-maintenance-panel]"), maintenanceSave);
       return;
     }
     const copyLink = event.target.closest("[data-copy-spool-link]");

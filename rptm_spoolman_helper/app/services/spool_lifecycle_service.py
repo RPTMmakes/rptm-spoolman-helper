@@ -1,4 +1,4 @@
-"""Preview and execute archive, restore and delete actions for physical spools."""
+"""Prepare and execute archive, restore and delete actions for physical spools."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import copy
 import secrets
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Any, Callable
+from typing import Any
 
 from app.core.config import settings
 from app.models.spoolman import SpoolLifecyclePreviewRequest
@@ -122,7 +122,6 @@ def build_spool_lifecycle_preview(request: SpoolLifecyclePreviewRequest, catalog
         raise SpoolLifecycleError("error.operation_not_allowed")
 
     return {
-        "preview_only": True,
         "executed_operations": 0,
         "action": action,
         "spool": {
@@ -140,10 +139,9 @@ def build_spool_lifecycle_preview(request: SpoolLifecyclePreviewRequest, catalog
 
 
 class SpoolLifecycleService:
-    def __init__(self, *, client: SpoolmanClient | None = None, plan_store: LifecyclePlanStore | None = None, write_enabled: Callable[[], bool] | None = None) -> None:
+    def __init__(self, *, client: SpoolmanClient | None = None, plan_store: LifecyclePlanStore | None = None) -> None:
         self.client = client or spoolman_client
-        self.plan_store = plan_store or LifecyclePlanStore(settings.preview_ttl_minutes)
-        self._write_enabled = write_enabled or (lambda: settings.write_enabled)
+        self.plan_store = plan_store or LifecyclePlanStore(settings.plan_ttl_minutes)
         self.executed_operations_total = 0
 
     def register_preview(self, request: SpoolLifecyclePreviewRequest, preview: dict[str, Any]) -> dict[str, Any]:
@@ -152,14 +150,11 @@ class SpoolLifecycleService:
         result.update({
             "preview_id": plan.preview_id,
             "preview_expires_at": plan.expires_at.isoformat(),
-            "write_enabled": self._write_enabled(),
-            "can_execute": self._write_enabled(),
+            "can_execute": bool(result.get("operations")),
         })
         return result
 
     async def execute(self, preview_id: str, confirmation: str) -> dict[str, Any]:
-        if not self._write_enabled():
-            raise SpoolLifecycleError("error.write_disabled")
         if confirmation != "WRITE_SPOOL_LIFECYCLE_TO_SPOOLMAN":
             raise SpoolLifecycleError("error.lifecycle_confirmation_missing")
         plan = await self.plan_store.claim(preview_id)

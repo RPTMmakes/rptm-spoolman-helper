@@ -1,10 +1,10 @@
-# RPTM Spoolman Helper 1.0.0
+# RPTM Spoolman Helper 1.0.0.1
 
 RPTM Spoolman Helper is a Home Assistant companion interface for Spoolman. It keeps Spoolman as the inventory source of truth while presenting filament as **product line → color → physical spool/refill** and adding QR/label and SpoolmanSync workflows around it.
 
 ## Setup
 
-1. Configure `spoolman_url` with the base URL of your Spoolman instance.
+1. Configure `spoolman_url` with the base URL of your Spoolman instance. The default `http://homeassistant.local:7912` remains convenient for browser links; inside Home Assistant the Helper automatically prefers the installed Spoolman app's Supervisor-provided internal DNS name, because `.local`/mDNS is not a reliable app-to-app transport. An explicitly configured IP or URL is used unchanged.
 2. Keep `spoolman_timeout` at `8` seconds unless your network needs a different value.
 3. Start the app and open the Web UI through Home Assistant Ingress.
 4. Open **Settings → Labels & direct links** and verify/save the detected Helper address.
@@ -52,11 +52,17 @@ The direct port keeps the QR payload compact but does not use Home Assistant Ing
 
 When SpoolmanSync is available, the Helper can display real printers/AMS, external spool positions and virtual printers/locations; assign or unassign spools; and keep `active_tray` plus native Spoolman location consistent. SpoolmanSync logs are shown read-only.
 
-Printer and AMS aliases are display preferences only. The public app ships no installation-specific printer serials or aliases.
+`active_tray` remains the exact dynamic slot assignment. For real AMS/external targets, the Helper maps the stable technical identity (printer serial plus AMS number, or external target) explicitly to an already existing native Spoolman `location`. Printer and AMS display names are aliases only and may be renamed without silently creating another Spoolman location. Virtual printers continue to use their virtual-location name. Individual tray numbers are never created by the Helper as native locations. Existing test/legacy tray-specific locations are never deleted automatically.
+
+Only one component should own Spoolman's native `location` while a spool is assigned to a real AMS. SpoolmanSync has its own optional **Sync Spoolman location** feature which writes tray-specific names such as `Printer - AMS 1 Tray 4`. The Helper detects that setting and blocks conflicting AMS/location synchronization until it is disabled in SpoolmanSync. The exact slot continues to be tracked through `active_tray`.
+
+A configurable default native location is used when an occupied Sync slot is cleared. From a spool, the destination can also be changed directly to another Sync slot or to any existing native Spoolman location; native-location moves clear `active_tray`. Helper logs use SpoolmanSync's structured activity API for usage, assignment, tray-change and error events, with raw add-on logs only as a fallback.
+
+The public app ships no installation-specific printer serials or aliases.
 
 ## Persistent data
 
-The Helper stores local preferences such as aliases, display order, virtual-location mappings, QR base URL and label settings in `/data/helper-settings.json`. Inventory stays in Spoolman. A LIVE app and a separately installed local DEV app have different `/data` volumes because they use different app identities.
+The Helper stores local preferences such as aliases, display order, virtual-location mappings, QR base URL and label settings in `/data/helper-settings.json`. Inventory stays in Spoolman. The Helper stores its local preferences in the Home Assistant app data directory.
 
 When deploying a local DEV build through Home Assistant's Samba app, use the current `local_apps` share. The legacy `addons` share currently points to the same directory. No `app_configs` share is required by RPTM Spoolman Helper.
 
