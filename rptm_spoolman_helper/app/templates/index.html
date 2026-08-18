@@ -8,9 +8,11 @@
 <meta content="{{ api_base }}" name="rptm-api-base"/>
 <meta content="{{ static_base }}" name="rptm-static-base"/>
 <title>{{ app_name }}</title>
-<link href="{{ static_base }}/css/app.css?v=1.0.0.1" rel="stylesheet"/>
-<script id="rptm-i18n-catalog" type="application/json">{{ i18n_catalog | tojson }}</script><script id="rptm-i18n-meta" type="application/json">{{ i18n_meta | tojson }}</script><script defer="True" src="{{ static_base }}/js/i18n.js?v=1.0.0.1"></script><script defer="" src="{{ static_base }}/js/app.js?v=1.0.0.1"></script>
-<script defer="" src="{{ static_base }}/js/capture.js?v=1.0.0.1"></script>
+<link href="{{ static_base }}/css/app.css?v=1.1.0" rel="stylesheet"/>
+<script id="rptm-i18n-catalog" type="application/json">{{ i18n_catalog | tojson }}</script><script id="rptm-i18n-meta" type="application/json">{{ i18n_meta | tojson }}</script><script defer="True" src="{{ static_base }}/js/i18n.js?v=1.1.0"></script><script defer="" src="{{ static_base }}/js/app.js?v=1.1.0"></script>
+<script defer="" src="{{ static_base }}/js/capture.js?v=1.1.0"></script>
+<link href="{{ static_base }}/css/features110.css?v=1.1.0" rel="stylesheet"/>
+<script defer="" src="{{ static_base }}/js/features110.js?v=1.1.0"></script>
 </head>
 <body>
 <header class="app-header">
@@ -47,31 +49,31 @@
 <section aria-label="Bestandskennzahlen" class="dashboard-kpis" data-i18n-aria-label="template.bestandskennzahlen">
 <article class="dashboard-kpi violet">
 <div><span class="kpi-label" data-i18n="template.gesamt">Gesamt</span><strong class="kpi-value" id="metric-total">–</strong><small data-i18n="template.spulen">Spulen</small></div>
-<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/total.png?v=1.0.0.1"/></span>
+<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/total.png?v=1.1.0"/></span>
 </article>
 <article class="dashboard-kpi cyan">
 <div><span class="kpi-label" data-i18n="template.verfugbar">Verfügbar</span><strong class="kpi-value" id="metric-available">–</strong><small data-i18n="template.normale_spulen_mit_material">normale Spulen mit Material</small></div>
-<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/available.png?v=1.0.0.1"/></span>
+<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/available.png?v=1.1.0"/></span>
 </article>
 <article class="dashboard-kpi yellow">
 <div><span class="kpi-label" data-i18n="template.refills">Refills</span><strong class="kpi-value" id="metric-refills">–</strong><small data-i18n="template.als_refill_markiert">als Refill markiert</small></div>
-<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/refills.png?v=1.0.0.1"/></span>
+<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/refills.png?v=1.1.0"/></span>
 </article>
 <article class="dashboard-kpi salmon">
 <div><span class="kpi-label" data-i18n="template.kritisch">Kritisch</span><strong class="kpi-value" id="metric-critical">–</strong><small>1–9 %</small></div>
-<span class="kpi-art-shell status-art"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/critical.png?v=1.0.0.1"/><span aria-hidden="true" class="kpi-status-mark">!</span></span>
+<span class="kpi-art-shell status-art"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/critical.png?v=1.1.0"/><span aria-hidden="true" class="kpi-status-mark">!</span></span>
 </article>
 <article class="dashboard-kpi pink">
 <div><span class="kpi-label" data-i18n="template.niedrig">Niedrig</span><strong class="kpi-value" id="metric-low">–</strong><small>10–24 %</small></div>
-<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/low.png?v=1.0.0.1"/></span>
+<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/low.png?v=1.1.0"/></span>
 </article>
 <article class="dashboard-kpi red">
 <div><span class="kpi-label" data-i18n="template.leer">Leer</span><strong class="kpi-value" id="metric-empty">–</strong><small>0 %</small></div>
-<span class="kpi-art-shell status-art"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/empty.png?v=1.0.0.1"/><span aria-hidden="true" class="kpi-status-mark">0</span></span>
+<span class="kpi-art-shell status-art"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/empty.png?v=1.1.0"/><span aria-hidden="true" class="kpi-status-mark">0</span></span>
 </article>
 <article class="dashboard-kpi orange">
 <div><span class="kpi-label" data-i18n="template.gesamtgewicht">Gesamtgewicht</span><strong class="kpi-value" id="metric-weight">–</strong><small data-i18n="template.kg_restbestand">kg Restbestand</small></div>
-<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/assets/kpi-weight.svg?v=1.0.0.1"/></span>
+<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/assets/kpi-weight.svg?v=1.1.0"/></span>
 </article>
 </section>
 <div class="dashboard-layout">

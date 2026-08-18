@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.1.0 - 2026-08-18
+
+### Added
+
+- Optional card/list view for locations.
+- Prominent assignment controls directly in spool details and a focused spool picker search.
+- Persistent label-editor draft settings and 100-400% centered/scrollable preview zoom.
+- Compact-label layout improvements for name + spool ID.
+- Editable carrier/tare presets with measured/estimated status plus filtering and sorting.
+- New finish values directly from capture.
+- Partial-stock entry for additional colors, including net filament or measured gross weight.
+- Draft carrier and location reuse across multi-color capture before the first save.
+- Clickable dashboard KPI filters plus a single reset-all-filters action.
+- Optional mirroring of externally changed SpoolmanSync assignments through the existing guarded location-sync path.
+
+### Changed
+
+- Stable label/deep links use `/rptm_sm-helper/s/<spool-id>` without depending on Home Assistant's `/local_<slug>` route.
+- App restart now returns to the dashboard while a normal browser reload keeps the current tab.
+- Spool details include the filament color code.
+- Carrier rows no longer expose a misleading delete button while Spoolman prevents removing existing choice values.
+- New 1.1.0 user-facing strings are stored in DE/EN i18n catalogs.
+
+### Fixed
+
+- Preserve label settings when other Helper preferences are saved.
+- Keep the external-assignment automation preference across reloads.
+- Remove mojibake/encoding corruption from the new German carrier filter/sort labels.
+- Do not match assignment searches on printer/location names such as `redcaps Panda`.
+- Refresh the dynamic carrier settings section correctly when switching between German and English.
+
+### Documentation
+
+- Clarify that Spoolman must be installed separately and SpoolmanSync is optional.
+
 ## 1.0.0.1 - 2026-08-14
 
 ### Fixed

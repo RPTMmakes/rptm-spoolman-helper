@@ -2,8 +2,14 @@
 
 Home Assistant companion app for guided Spoolman inventory management.
 
-Version: **1.0.0.1**
+Version: **1.1.0**
 
+
+## Requirements
+
+- **Spoolman must be installed separately.** RPTM Spoolman Helper is a companion UI and does not include Spoolman. Upstream: https://github.com/Donkie/Spoolman
+- **SpoolmanSync is optional.** It is only required for printer/AMS/external/virtual-slot assignment features. Upstream: https://github.com/gibz104/SpoolmanSync
+- Home Assistant with Apps/Supervisor support.
 ## What it is
 
 RPTM Spoolman Helper keeps **Spoolman as the inventory backend and source of truth**, but provides a workflow that is centered on how filament is handled in everyday use:

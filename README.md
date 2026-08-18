@@ -2,9 +2,9 @@
 
 RPTM Spoolman Helper is a Home Assistant companion app for Spoolman that focuses on the everyday workflow around product lines, colors and physical spools/refills while keeping Spoolman as the inventory source of truth.
 
-**Stable version: `1.0.0.1`**
+**Stable version: `1.1.0`**
 
-> **1.0.0.1:** fixes SpoolmanSync/native-location ownership, stable AMS-to-location mappings, structured Sync logs, compact share links, and top-of-screen system notifications.
+> **1.1.0:** adds location list view, prominent spool assignment, improved label editing/zoom/persistence, editable carrier presets, partial-stock capture for additional colors, dashboard KPI filters and external SpoolmanSync location mirroring.
 
 ## Why this project exists
 
@@ -59,10 +59,10 @@ Spoolman remains the inventory source of truth. The Helper stores only its own U
 
 ## Requirements
 
+- **Spoolman must be installed separately**; the Helper does not bundle or replace Spoolman. See the upstream project: https://github.com/Donkie/Spoolman
+- **SpoolmanSync is optional** and is only needed for printer/AMS/external/virtual-slot features. See: https://github.com/gibz104/SpoolmanSync
 - Home Assistant OS or another installation type with Home Assistant Apps/Supervisor support
-- A reachable Spoolman instance
 - `amd64` or `aarch64`
-- SpoolmanSync is optional; it is required only for AMS/external/virtual-slot assignment features
 
 ## Installation
 
@@ -103,7 +103,7 @@ This public repository contains the stable LIVE app (`rptm_spoolman_helper`, dir
 
 For local development via the Home Assistant Samba app, use the current `local_apps` share (legacy share name: `addons`). A local DEV checkout therefore belongs in `local_apps/rptm_spoolman_helper_dev`; the public Git repository itself keeps the app in the repository folder `rptm_spoolman_helper/`. The Helper does not require the `app_configs` share because its own persistent settings live in the app-private `/data` volume.
 
-After `1.0.0.1`, new work starts at `1.0.0.2-dev.N` and is promoted to LIVE only after testing.
+Development builds use semantic-versioned pre-releases (for example `1.2.0-dev.N`) and are promoted to LIVE only after testing.
 
 ## Upstream projects and integrations
 
