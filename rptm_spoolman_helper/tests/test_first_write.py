@@ -51,7 +51,7 @@ def test_corrected_kpi_assets_are_packaged():
 def test_kpi_template_uses_corrected_pngs_directly():
     template = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
     for name in ("total", "available", "refills", "low", "empty", "critical"):
-        assert f"/img/kpi/{name}.png?v=1.0.0.1" in template
+        assert f"/img/kpi/{name}.png?v=1.1.0" in template
     assert "/assets/kpi-weight.svg" in template
     assert 'dashboard-kpi yellow' in template
     assert 'dashboard-kpi salmon' in template

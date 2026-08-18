@@ -253,7 +253,7 @@ def test_frontend_exposes_printer_assignment_logs_drag_and_location_creation() -
 
 def test_version_and_log_permission_are_declared() -> None:
     config = (ROOT / "config.yaml").read_text(encoding="utf-8")
-    assert "version: 1.0.0.1" in config
+    assert "version: 1.1.0" in config
     assert "hassio_role: manager" in config
 
 

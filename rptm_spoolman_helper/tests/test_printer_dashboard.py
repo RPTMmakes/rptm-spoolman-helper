@@ -66,6 +66,6 @@ def test_version_is_declared() -> None:
     config = (ROOT / "config.yaml").read_text(encoding="utf-8")
     core = (ROOT / "app/core/config.py").read_text(encoding="utf-8")
     template = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
-    assert "version: 1.0.0.1" in config
-    assert 'version: str = "1.0.0.1"' in core
-    assert "app.js?v=1.0.0.1" in template
+    assert "version: 1.1.0" in config
+    assert 'version: str = "1.1.0"' in core
+    assert "app.js?v=1.1.0" in template

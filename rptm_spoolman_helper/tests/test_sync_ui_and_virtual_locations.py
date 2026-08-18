@@ -85,6 +85,6 @@ def test_version_and_qr_dependency_cleanup() -> None:
     requirements = (ROOT / "requirements.txt").read_text(encoding="utf-8")
     template = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
 
-    assert "version: 1.0.0.1" in config
+    assert "version: 1.1.0" in config
     assert "qrcode==8.2" in requirements.lower()
-    assert "app.js?v=1.0.0.1" in template
+    assert "app.js?v=1.1.0" in template

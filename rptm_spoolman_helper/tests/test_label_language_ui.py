@@ -52,7 +52,7 @@ def test_qr_and_label_svg_are_local_and_printable() -> None:
     assert 'height="30mm"' in label.svg
     assert "PLA Silk -" in label.svg
     assert "Copper" in label.svg
-    assert "Spule #23" in label.svg
+    assert ">#23</text>" in label.svg
     assert "#C87941" in label.svg
     assert label.filename.endswith("50x30mm.svg")
 

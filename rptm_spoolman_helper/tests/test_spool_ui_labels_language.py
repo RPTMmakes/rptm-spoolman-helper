@@ -47,7 +47,7 @@ def test_label_editor_can_hide_name_and_scale_title_and_body() -> None:
     )
     rendered = render_label_svg(spool, "http://ha.local/local_rptm_spoolman_helper/s/23", template)
     assert "PLA Silk - Copper" not in rendered.svg
-    assert "Spule #23" in rendered.svg
+    assert ">#23</text>" in rendered.svg
     assert 'clip-path="url(#labelTextClip)"' in rendered.svg
 
 

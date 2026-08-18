@@ -41,9 +41,9 @@ def test_long_name_wraps_before_qr_column() -> None:
     assert 'clip-path="url(#labelTextClip)"' in svg
 
 
-def test_known_local_base_is_preserved_as_valid_preference() -> None:
+def test_known_local_base_is_normalized_to_direct_helper_route() -> None:
     pref = HelperPreferences(qr_base_url="http://192.0.2.10:8123/local_rptm_spoolman_helper")
-    assert pref.qr_base_url.endswith("/local_rptm_spoolman_helper")
+    assert pref.qr_base_url == "http://192.0.2.10:8765/rptm_sm-helper"
 
 
 def test_short_link_builder_converts_local_ha_route_to_direct_port(monkeypatch) -> None:

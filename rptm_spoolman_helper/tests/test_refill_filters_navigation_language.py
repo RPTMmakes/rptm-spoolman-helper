@@ -65,6 +65,6 @@ def test_settings_hide_language_summary_but_header_switch_remains_international(
 
 
 def test_version_is_consistent() -> None:
-    assert '1.0.0.1' in TEMPLATE
-    assert '1.0.0.1' in (ROOT / "config.yaml").read_text(encoding="utf-8")
-    assert 'version: str = "1.0.0.1"' in (ROOT / "app/core/config.py").read_text(encoding="utf-8")
+    assert '1.1.0' in TEMPLATE
+    assert '1.1.0' in (ROOT / "config.yaml").read_text(encoding="utf-8")
+    assert 'version: str = "1.1.0"' in (ROOT / "app/core/config.py").read_text(encoding="utf-8")

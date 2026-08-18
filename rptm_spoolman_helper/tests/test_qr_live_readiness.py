@@ -76,7 +76,7 @@ def test_qr_base_url_is_normalized_and_persisted(tmp_path: Path) -> None:
     preferences = HelperPreferences(
         qr_base_url="http://homeassistant.local:8123/local_rptm_spoolman_helper/?old=1#x"
     )
-    assert preferences.qr_base_url == "http://homeassistant.local:8123/local_rptm_spoolman_helper"
+    assert preferences.qr_base_url == "http://homeassistant.local:8765/rptm_sm-helper"
 
     service = HelperSettingsService(tmp_path / "helper-settings.json")
     import asyncio
@@ -97,7 +97,7 @@ def test_public_spool_link_uses_configured_helper_address(monkeypatch: pytest.Mo
         lambda: HelperPreferences(qr_base_url="http://192.0.2.10:8123/local_rptm_spoolman_helper"),
     )
     assert routes._public_spool_link(20) == (
-        "http://192.0.2.10:8123/local_rptm_spoolman_helper?spool=20#spulen"
+        "http://192.0.2.10:8765/rptm_sm-helper?spool=20#spulen"
     )
 
 
@@ -153,5 +153,5 @@ def test_settings_copy_matches_live_write_state_and_version() -> None:
     assert "Schreiben &amp; Sicherheit" not in template
     assert "setting-write-mode" not in template
     assert "Etiketten &amp; Direktlinks" in template
-    assert "version: 1.0.0.1" in config
-    assert "1.0.0.1" in template
+    assert "version: 1.1.0" in config
+    assert "1.1.0" in template

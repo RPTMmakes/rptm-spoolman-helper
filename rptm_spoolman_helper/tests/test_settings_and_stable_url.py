@@ -11,9 +11,7 @@ def test_ingress_qr_url_is_normalized_to_stable_helper_route() -> None:
     preferences = HelperPreferences(
         qr_base_url="http://homeassistant.local:8123/api/hassio_ingress/temporary-token"
     )
-    assert preferences.qr_base_url == (
-        "http://homeassistant.local:8123/local_rptm_spoolman_helper"
-    )
+    assert preferences.qr_base_url == "http://homeassistant.local:8765/rptm_sm-helper"
 
 
 def test_settings_api_builds_stable_public_path_not_ingress_token() -> None:
