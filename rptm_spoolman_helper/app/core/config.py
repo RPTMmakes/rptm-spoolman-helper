@@ -6,6 +6,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.core.version import VERSION
+
 
 @dataclass(frozen=True, slots=True)
 class Settings:
@@ -13,7 +15,7 @@ class Settings:
 
     app_name: str = "RPTM Spoolman Helper"
     slug: str = "rptm_spoolman_helper"
-    version: str = "1.1.0"
+    version: str = VERSION
     port: int = int(os.getenv("RPTM_PORT", "8765"))
     log_level: str = os.getenv("RPTM_LOG_LEVEL", "info").lower()
     data_dir: Path = Path(os.getenv("RPTM_DATA_DIR", "/data"))

@@ -1,4 +1,4 @@
-# RPTM Spoolman Helper 1.0.0.1
+# RPTM Spoolman Helper 1.1.1
 
 RPTM Spoolman Helper is a Home Assistant companion interface for Spoolman. It keeps Spoolman as the inventory source of truth while presenting filament as **product line → color → physical spool/refill** and adding QR/label and SpoolmanSync workflows around it.
 
@@ -56,7 +56,11 @@ When SpoolmanSync is available, the Helper can display real printers/AMS, extern
 
 Only one component should own Spoolman's native `location` while a spool is assigned to a real AMS. SpoolmanSync has its own optional **Sync Spoolman location** feature which writes tray-specific names such as `Printer - AMS 1 Tray 4`. The Helper detects that setting and blocks conflicting AMS/location synchronization until it is disabled in SpoolmanSync. The exact slot continues to be tracked through `active_tray`.
 
-A configurable default native location is used when an occupied Sync slot is cleared. From a spool, the destination can also be changed directly to another Sync slot or to any existing native Spoolman location; native-location moves clear `active_tray`. Helper logs use SpoolmanSync's structured activity API for usage, assignment, tray-change and error events, with raw add-on logs only as a fallback.
+A configurable default native location is used when an occupied Sync slot is cleared. From a spool, the destination can also be changed directly to another Sync slot or to any existing native Spoolman location. Normal native-location moves clear `active_tray`.
+
+On the **Locations** page, an existing native Spoolman location can additionally be mapped to a virtual SpoolmanSync printer. New spools at that location and later direct moves to it keep an existing matching slot or use the first free virtual slot. This automatic slot selection applies only to explicitly mapped virtual printers; real AMS and external targets always require an explicit destination. If an existing spool cannot be assigned because SpoolmanSync is unavailable, the mapping is missing or all virtual slots are occupied, the move is rejected without partially changing `location` or `active_tray` and a visible message is shown.
+
+Helper logs use SpoolmanSync's structured activity API for usage, assignment, tray-change and error events, with raw add-on logs only as a fallback.
 
 The public app ships no installation-specific printer serials or aliases.
 

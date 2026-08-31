@@ -12,7 +12,6 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app.api.routes import router
-import app.services.release110_patch  # noqa: F401 - registers 1.1.0 runtime hooks
 from app.core.config import settings
 from app.core.ingress import HomeAssistantIngressMiddleware
 from app.core.i18n import get_catalog, resolve_language

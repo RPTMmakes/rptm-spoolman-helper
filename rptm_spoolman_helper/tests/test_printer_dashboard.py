@@ -60,12 +60,3 @@ def test_external_panel_is_not_hardcoded_and_clear_x_is_centered() -> None:
     assert 'external-state free' in script
     assert ".slot-clear-button::before" in css
     assert ".slot-clear-button::after" in css
-
-
-def test_version_is_declared() -> None:
-    config = (ROOT / "config.yaml").read_text(encoding="utf-8")
-    core = (ROOT / "app/core/config.py").read_text(encoding="utf-8")
-    template = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
-    assert "version: 1.1.0" in config
-    assert 'version: str = "1.1.0"' in core
-    assert "app.js?v=1.1.0" in template

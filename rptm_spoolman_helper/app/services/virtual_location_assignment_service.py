@@ -15,6 +15,18 @@ from app.services.spoolmansync_service import (
 )
 
 
+class VirtualLocationAssignmentError(RuntimeError):
+    """Stable error raised when a mapped move cannot stay consistent."""
+
+    def __init__(self, key: str, **params: Any) -> None:
+        self.key = key
+        self.params = params
+        super().__init__(key)
+
+    def as_detail(self) -> dict[str, Any]:
+        return {"key": self.key, "params": self.params}
+
+
 class VirtualLocationAssignmentService:
     """Append narrowly-scoped assignment PATCHes to a capture preview."""
 
@@ -69,6 +81,116 @@ class VirtualLocationAssignmentService:
             str(item.get("id") or ""): item
             for item in inventory.get("virtual_printers", [])
             if isinstance(item, dict) and str(item.get("id") or "")
+        }
+
+    @staticmethod
+    def _slot_numbers(virtual: dict[str, Any]) -> list[int]:
+        return sorted({
+            int(slot.get("number"))
+            for slot in (virtual.get("slots") or [])
+            if isinstance(slot, dict)
+            and str(slot.get("number") or "").isdigit()
+            and int(slot.get("number")) > 0
+        })
+
+    async def resolve_existing_spool_target(
+        self,
+        location: str,
+        catalog: dict[str, Any],
+        preferences: HelperPreferences,
+        *,
+        spool_id: int,
+        force: bool = False,
+    ) -> dict[str, Any] | None:
+        """Resolve a mapped native location to a safe virtual slot target.
+
+        A direct move is atomic from the user's perspective: once a location is
+        mapped, the Helper either keeps/assigns a valid virtual slot or rejects
+        the preview. It must never report a successful mapped move after only
+        clearing ``active_tray``.
+        """
+        mappings = {
+            str(key).strip(): str(value).strip()
+            for key, value in preferences.virtual_location_mappings.items()
+            if str(key).strip() and str(value).strip()
+        }
+        virtual_id = self._mapping_for_location(str(location or "").strip(), mappings)
+        if not virtual_id:
+            return None
+
+        try:
+            inventory = await self.sync_client.get_inventory(force=force)
+        except SpoolmanSyncConnectionError as exc:
+            raise VirtualLocationAssignmentError(
+                "error.virtual_location_sync_unavailable",
+                location=location,
+                message=str(exc),
+            ) from exc
+
+        virtual = self._virtuals(inventory).get(virtual_id)
+        if not virtual:
+            raise VirtualLocationAssignmentError(
+                "error.virtual_location_mapping_missing",
+                location=location,
+            )
+
+        name = str(virtual.get("name") or "").strip()
+        if not name:
+            raise VirtualLocationAssignmentError(
+                "error.virtual_location_mapping_missing",
+                location=location,
+            )
+
+        slot_numbers = self._slot_numbers(virtual)
+        slot_keys = {
+            number: f"virtual_{name}_tray_{number}"
+            for number in slot_numbers
+        }
+        selected = next(
+            (
+                raw
+                for raw in catalog.get("spools", [])
+                if isinstance(raw, dict)
+                and not raw.get("archived")
+                and int(raw.get("id") or 0) == int(spool_id)
+            ),
+            None,
+        )
+        if selected is None:
+            raise VirtualLocationAssignmentError(
+                "error.spool_not_found",
+                spool_id=spool_id,
+            )
+        current_key = self._active_tray(selected)
+        current_slot = next(
+            (number for number, key in slot_keys.items() if key == current_key),
+            None,
+        )
+
+        occupied = self._occupied_keys(catalog)
+        target_slot = current_slot or next(
+            (
+                number
+                for number in slot_numbers
+                if slot_keys[number] not in occupied
+            ),
+            None,
+        )
+        if target_slot is None:
+            raise VirtualLocationAssignmentError(
+                "error.virtual_location_full",
+                location=location,
+                virtual=name,
+            )
+
+        target_key = slot_keys[target_slot]
+        return {
+            "virtual_printer_id": virtual_id,
+            "virtual_printer_name": name,
+            "printer_serial": target_key.rsplit("_tray_", 1)[0],
+            "slot_number": target_slot,
+            "active_tray": target_key,
+            "location": str(location or "").strip(),
         }
 
     async def apply(
@@ -130,13 +252,7 @@ class VirtualLocationAssignmentService:
                 continue
 
             name = str(virtual.get("name") or "").strip()
-            slot_numbers = sorted({
-                int(slot.get("number"))
-                for slot in (virtual.get("slots") or [])
-                if isinstance(slot, dict)
-                and str(slot.get("number") or "").isdigit()
-                and int(slot.get("number")) > 0
-            })
+            slot_numbers = self._slot_numbers(virtual)
             target_key = next(
                 (
                     f"virtual_{name}_tray_{number}"

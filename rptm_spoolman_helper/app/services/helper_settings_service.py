@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import urlsplit, urlunsplit
 
 from pydantic import BaseModel, Field, field_validator
@@ -13,6 +14,8 @@ from pydantic import BaseModel, Field, field_validator
 from app.core.config import settings
 from app.services.assignment_service import DEFAULT_PRINTER_ALIASES
 
+
+LOGGER = logging.getLogger(__name__)
 
 LocationMode = Literal["native", "printer", "printer_ams", "printer_ams_slot", "custom"]
 CarrierWeightStatus = Literal["measured", "estimated"]
@@ -59,13 +62,13 @@ class HelperPreferences(BaseModel):
     ams_aliases: dict[str, str] = Field(default_factory=dict)
     printer_order: list[str] = Field(default_factory=list, max_length=64)
 
-    # 1.1.0: user-side overrides for carrier tare presets. These are Helper
-    # preferences, not a second inventory database. The selected tare continues
-    # to be written to the native Spoolman spool_weight field on each spool.
+    # User-side overrides for carrier tare presets are Helper preferences, not a
+    # second inventory database. The selected tare continues to be written to
+    # the native Spoolman spool_weight field on each spool.
     carrier_overrides: dict[str, CarrierPresetOverride] = Field(default_factory=dict)
 
-    # 1.1.0: when SpoolmanSync changes active_tray outside the Helper, the
-    # existing validated location-sync plan may mirror the parent location.
+    # When SpoolmanSync changes active_tray outside the Helper, the existing
+    # validated location-sync plan may mirror the parent location.
     auto_sync_external_assignments: bool = True
 
     @field_validator("qr_base_url")
@@ -110,9 +113,121 @@ class HelperSettingsService:
     def load(self) -> HelperPreferences:
         try:
             raw = json.loads(self.path.read_text(encoding="utf-8"))
-            return HelperPreferences.model_validate(raw)
-        except (FileNotFoundError, json.JSONDecodeError, OSError, ValueError):
+        except FileNotFoundError:
             return HelperPreferences()
+        except (json.JSONDecodeError, OSError) as exc:
+            LOGGER.warning("Helper settings could not be read; defaults are used: %s", exc)
+            return HelperPreferences()
+
+        if not isinstance(raw, dict):
+            LOGGER.warning("Helper settings root is not an object; defaults are used")
+            return HelperPreferences()
+
+        try:
+            return HelperPreferences.model_validate(raw)
+        except ValueError as exc:
+            LOGGER.warning(
+                "Helper settings contain invalid values; valid fields are recovered: %s",
+                exc,
+            )
+            return self._recover_valid_fields(raw)
+
+    @staticmethod
+    def _recover_label_template(raw: Any) -> LabelTemplatePreferences:
+        current = LabelTemplatePreferences()
+        if not isinstance(raw, dict):
+            return current
+        for name in LabelTemplatePreferences.model_fields:
+            if name not in raw:
+                continue
+            candidate = current.model_dump()
+            candidate[name] = raw[name]
+            try:
+                current = LabelTemplatePreferences.model_validate(candidate)
+            except ValueError:
+                LOGGER.warning("Ignoring invalid label setting: %s", name)
+        return current
+
+    @staticmethod
+    def _recover_carrier_overrides(raw: Any) -> dict[str, CarrierPresetOverride]:
+        recovered: dict[str, CarrierPresetOverride] = {}
+        if not isinstance(raw, dict):
+            return recovered
+        for name, value in raw.items():
+            try:
+                recovered[str(name)] = CarrierPresetOverride.model_validate(value)
+            except ValueError:
+                LOGGER.warning("Ignoring invalid carrier override: %s", name)
+        return recovered
+
+    @staticmethod
+    def _with_field(
+        current: HelperPreferences,
+        name: str,
+        value: Any,
+    ) -> HelperPreferences | None:
+        candidate = current.model_dump()
+        candidate[name] = value
+        try:
+            return HelperPreferences.model_validate(candidate)
+        except ValueError:
+            return None
+
+    @classmethod
+    def _recover_valid_fields(cls, raw: dict[str, Any]) -> HelperPreferences:
+        """Recover independently valid preferences without rewriting the source file."""
+        current = HelperPreferences()
+        special_fields = {"label_template", "carrier_overrides"}
+
+        for name in HelperPreferences.model_fields:
+            if name in special_fields or name not in raw:
+                continue
+            recovered = cls._with_field(current, name, raw[name])
+            if recovered is not None:
+                current = recovered
+                continue
+
+            value = raw[name]
+            if isinstance(value, dict):
+                accepted: dict[str, Any] = {}
+                for key, item in value.items():
+                    candidate = {**accepted, str(key): item}
+                    recovered = cls._with_field(current, name, candidate)
+                    if recovered is not None:
+                        accepted = candidate
+                        current = recovered
+                    else:
+                        LOGGER.warning("Ignoring invalid %s entry: %s", name, key)
+                continue
+
+            if isinstance(value, list):
+                accepted_list: list[Any] = []
+                for item in value:
+                    candidate = [*accepted_list, item]
+                    recovered = cls._with_field(current, name, candidate)
+                    if recovered is not None:
+                        accepted_list = candidate
+                        current = recovered
+                    else:
+                        LOGGER.warning("Ignoring invalid %s list entry", name)
+                continue
+
+            LOGGER.warning("Ignoring invalid Helper setting: %s", name)
+
+        label_template = cls._recover_label_template(raw.get("label_template"))
+        recovered = cls._with_field(current, "label_template", label_template.model_dump())
+        if recovered is not None:
+            current = recovered
+
+        carrier_overrides = cls._recover_carrier_overrides(raw.get("carrier_overrides"))
+        recovered = cls._with_field(
+            current,
+            "carrier_overrides",
+            {name: value.model_dump() for name, value in carrier_overrides.items()},
+        )
+        if recovered is not None:
+            current = recovered
+        return current
 
     async def save(self, preferences: HelperPreferences) -> HelperPreferences:
         async with self._lock:

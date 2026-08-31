@@ -62,9 +62,3 @@ def test_settings_hide_language_summary_but_header_switch_remains_international(
     assert '#012169' in flag  # UK blue
     assert '#3C3B6E' in flag  # US canton blue
     assert '#B22234' in flag  # US red stripes
-
-
-def test_version_is_consistent() -> None:
-    assert '1.1.0' in TEMPLATE
-    assert '1.1.0' in (ROOT / "config.yaml").read_text(encoding="utf-8")
-    assert 'version: str = "1.1.0"' in (ROOT / "app/core/config.py").read_text(encoding="utf-8")

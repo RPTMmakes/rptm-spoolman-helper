@@ -1,6 +1,6 @@
 FROM ghcr.io/home-assistant/base:latest
 
-ARG BUILD_VERSION=1.0.0.1
+ARG BUILD_VERSION
 ARG BUILD_ARCH=amd64
 
 LABEL \
@@ -25,9 +25,12 @@ RUN /opt/rptm-venv/bin/pip install --no-cache-dir --upgrade pip \
   && rm -f /tmp/requirements.txt
 
 WORKDIR /opt/rptm
+COPY config.yaml ./config.yaml
 COPY app ./app
 COPY run.sh /run.sh
-RUN chmod a+x /run.sh
+RUN test -n "${BUILD_VERSION}" \
+  && test "${BUILD_VERSION}" = "$(/opt/rptm-venv/bin/python -c 'from app.core.version import VERSION; print(VERSION)')" \
+  && chmod a+x /run.sh
 
 EXPOSE 8765
 CMD ["/run.sh"]

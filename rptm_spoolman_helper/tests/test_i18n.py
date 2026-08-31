@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 from app.core.config import settings
-from app.core.i18n import flatten_keys, get_catalog, resolve_language
+from app.core.i18n import flatten_keys, get_catalog, load_raw_catalog, resolve_language
 
 APP_DIR = Path(__file__).resolve().parents[1] / "app"
 
@@ -20,7 +20,7 @@ def test_language_policy_is_german_default_english_fallback() -> None:
 
 
 def test_catalogs_have_identical_complete_keys() -> None:
-    assert flatten_keys(get_catalog("de")) == flatten_keys(get_catalog("en"))
+    assert flatten_keys(load_raw_catalog("de")) == flatten_keys(load_raw_catalog("en"))
 
 
 def test_catalog_values_are_not_empty() -> None:

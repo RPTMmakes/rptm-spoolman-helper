@@ -1,4 +1,7 @@
+import asyncio
 from pathlib import Path
+
+import httpx
 
 from app.services.helper_settings_service import HelperPreferences, LabelTemplatePreferences
 from app.services.label_service import qr_matrix, render_label_svg
@@ -46,6 +49,11 @@ def test_known_local_base_is_normalized_to_direct_helper_route() -> None:
     assert pref.qr_base_url == "http://192.0.2.10:8765/rptm_sm-helper"
 
 
+def test_legacy_dev_base_is_normalized_without_losing_compatibility() -> None:
+    pref = HelperPreferences(qr_base_url="http://192.0.2.10:8123/local_rptm_spoolman_helper_dev")
+    assert pref.qr_base_url == "http://192.0.2.10:8765/rptm_sm-helper"
+
+
 def test_short_link_builder_converts_local_ha_route_to_direct_port(monkeypatch) -> None:
     from app.api import routes
     monkeypatch.setattr(
@@ -57,9 +65,13 @@ def test_short_link_builder_converts_local_ha_route_to_direct_port(monkeypatch) 
 
 
 def test_branded_route_serves_the_app_without_redirect() -> None:
-    from fastapi.testclient import TestClient
     from app.main import app
-    client = TestClient(app)
-    response = client.get("/rptm_sm-helper/s/23", follow_redirects=False)
+
+    async def request() -> httpx.Response:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            return await client.get("/rptm_sm-helper/s/23", follow_redirects=False)
+
+    response = asyncio.run(request())
     assert response.status_code == 200
     assert "RPTM Spoolman Helper" in response.text

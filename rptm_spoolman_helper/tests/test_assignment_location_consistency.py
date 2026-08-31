@@ -299,6 +299,23 @@ def test_explicit_native_location_move_clears_active_tray() -> None:
     assert operation["payload"]["location"] == "Trockner"
 
 
+def test_real_ams_parent_location_never_auto_fills_a_slot() -> None:
+    service = SpoolAssignmentService(client=AssignmentClient())
+    preview = service.build_preview(
+        SpoolAssignmentPreviewRequest(
+            destination_type="location",
+            spool_id=19,
+            target_location="Test Printer - AMS",
+        ),
+        catalog(),
+    )
+
+    operation = preview["operations"][0]
+    assert operation["action"] == "move_to_location"
+    assert json.loads(operation["payload"]["extra"]["active_tray"]) == ""
+    assert operation["payload"]["location"] == "Test Printer - AMS"
+
+
 def test_frontend_keeps_virtual_slots_above_four() -> None:
     from pathlib import Path
 

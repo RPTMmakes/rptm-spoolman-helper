@@ -8,11 +8,9 @@
 <meta content="{{ api_base }}" name="rptm-api-base"/>
 <meta content="{{ static_base }}" name="rptm-static-base"/>
 <title>{{ app_name }}</title>
-<link href="{{ static_base }}/css/app.css?v=1.1.0" rel="stylesheet"/>
-<script id="rptm-i18n-catalog" type="application/json">{{ i18n_catalog | tojson }}</script><script id="rptm-i18n-meta" type="application/json">{{ i18n_meta | tojson }}</script><script defer="True" src="{{ static_base }}/js/i18n.js?v=1.1.0"></script><script defer="" src="{{ static_base }}/js/app.js?v=1.1.0"></script>
-<script defer="" src="{{ static_base }}/js/capture.js?v=1.1.0"></script>
-<link href="{{ static_base }}/css/features110.css?v=1.1.0" rel="stylesheet"/>
-<script defer="" src="{{ static_base }}/js/features110.js?v=1.1.0"></script>
+<link href="{{ static_base }}/css/app.css?v={{ version }}" rel="stylesheet"/>
+<script id="rptm-i18n-catalog" type="application/json">{{ i18n_catalog | tojson }}</script><script id="rptm-i18n-meta" type="application/json">{{ i18n_meta | tojson }}</script><script defer="True" src="{{ static_base }}/js/i18n.js?v={{ version }}"></script><script defer="" src="{{ static_base }}/js/app.js?v={{ version }}"></script>
+<script defer="" src="{{ static_base }}/js/capture.js?v={{ version }}"></script>
 </head>
 <body>
 <header class="app-header">
@@ -47,33 +45,33 @@
 <main>
 <section class="app-page" data-page-panel="dashboard">
 <section aria-label="Bestandskennzahlen" class="dashboard-kpis" data-i18n-aria-label="template.bestandskennzahlen">
-<article class="dashboard-kpi violet">
+<article class="dashboard-kpi violet" data-kpi-filter="total" role="button" tabindex="0" data-i18n-title="helper.apply_dashboard_filter">
 <div><span class="kpi-label" data-i18n="template.gesamt">Gesamt</span><strong class="kpi-value" id="metric-total">–</strong><small data-i18n="template.spulen">Spulen</small></div>
-<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/total.png?v=1.1.0"/></span>
+<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/total.png?v={{ version }}"/></span>
 </article>
-<article class="dashboard-kpi cyan">
+<article class="dashboard-kpi cyan" data-kpi-filter="available" role="button" tabindex="0" data-i18n-title="helper.apply_dashboard_filter">
 <div><span class="kpi-label" data-i18n="template.verfugbar">Verfügbar</span><strong class="kpi-value" id="metric-available">–</strong><small data-i18n="template.normale_spulen_mit_material">normale Spulen mit Material</small></div>
-<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/available.png?v=1.1.0"/></span>
+<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/available.png?v={{ version }}"/></span>
 </article>
-<article class="dashboard-kpi yellow">
+<article class="dashboard-kpi yellow" data-kpi-filter="refill" role="button" tabindex="0" data-i18n-title="helper.apply_dashboard_filter">
 <div><span class="kpi-label" data-i18n="template.refills">Refills</span><strong class="kpi-value" id="metric-refills">–</strong><small data-i18n="template.als_refill_markiert">als Refill markiert</small></div>
-<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/refills.png?v=1.1.0"/></span>
+<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/refills.png?v={{ version }}"/></span>
 </article>
-<article class="dashboard-kpi salmon">
+<article class="dashboard-kpi salmon" data-kpi-filter="critical" role="button" tabindex="0" data-i18n-title="helper.apply_dashboard_filter">
 <div><span class="kpi-label" data-i18n="template.kritisch">Kritisch</span><strong class="kpi-value" id="metric-critical">–</strong><small>1–9 %</small></div>
-<span class="kpi-art-shell status-art"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/critical.png?v=1.1.0"/><span aria-hidden="true" class="kpi-status-mark">!</span></span>
+<span class="kpi-art-shell status-art"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/critical.png?v={{ version }}"/><span aria-hidden="true" class="kpi-status-mark">!</span></span>
 </article>
-<article class="dashboard-kpi pink">
+<article class="dashboard-kpi pink" data-kpi-filter="low" role="button" tabindex="0" data-i18n-title="helper.apply_dashboard_filter">
 <div><span class="kpi-label" data-i18n="template.niedrig">Niedrig</span><strong class="kpi-value" id="metric-low">–</strong><small>10–24 %</small></div>
-<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/low.png?v=1.1.0"/></span>
+<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/low.png?v={{ version }}"/></span>
 </article>
-<article class="dashboard-kpi red">
+<article class="dashboard-kpi red" data-kpi-filter="empty" role="button" tabindex="0" data-i18n-title="helper.apply_dashboard_filter">
 <div><span class="kpi-label" data-i18n="template.leer">Leer</span><strong class="kpi-value" id="metric-empty">–</strong><small>0 %</small></div>
-<span class="kpi-art-shell status-art"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/empty.png?v=1.1.0"/><span aria-hidden="true" class="kpi-status-mark">0</span></span>
+<span class="kpi-art-shell status-art"><img alt="" class="kpi-art" src="{{ static_base }}/img/kpi/empty.png?v={{ version }}"/><span aria-hidden="true" class="kpi-status-mark">0</span></span>
 </article>
 <article class="dashboard-kpi orange">
 <div><span class="kpi-label" data-i18n="template.gesamtgewicht">Gesamtgewicht</span><strong class="kpi-value" id="metric-weight">–</strong><small data-i18n="template.kg_restbestand">kg Restbestand</small></div>
-<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/assets/kpi-weight.svg?v=1.1.0"/></span>
+<span class="kpi-art-shell"><img alt="" class="kpi-art" src="{{ static_base }}/assets/kpi-weight.svg?v={{ version }}"/></span>
 </article>
 </section>
 <div class="dashboard-layout">
@@ -109,13 +107,6 @@
 <p class="muted small-copy" data-i18n="template.native_ams_und_external_spool_zuweisung_der_helper_liest_ausschlielich_die_vorha">Native AMS- und External-Spool-Zuweisung. Der Helper liest ausschließlich die vorhandenen Spoolman-Daten.</p>
 <div class="summary-item"><span data-i18n="template.status">Status</span><strong data-i18n="template.prufe" id="sync-status">Prüfe …</strong></div>
 </section>
-<section class="dashboard-side">
-<h2 data-i18n="template.refills_wechselspulen">Refills &amp; Wechselspulen</h2>
-<div class="summary-list">
-<div class="summary-item"><span data-i18n="template.ungeoffnete_refills">Ungeöffnete Refills</span><strong id="refill-count">–</strong></div>
-<div class="summary-item"><span data-i18n="template.wechselspulen_mit_id">Wechselspulen mit ID</span><strong>0</strong></div>
-</div>
-</section>
 </aside>
 </div>
 </section>
@@ -138,7 +129,7 @@
 <label class="span-2"><span data-i18n="template.produktlinie">Produktlinie</span><input data-i18n-placeholder="template.z_b_polyterra_pla" name="product_line" placeholder="z. B. PolyTerra PLA" required=""/></label>
 <label><span data-i18n="template.material">Material</span><select id="capture-material" name="material" required></select></label><label hidden id="capture-material-custom-wrap"><span data-i18n="capture.custom_material_label">Eigenes Material</span><input id="capture-material-custom" name="material_custom" placeholder="z. B. PCTG" data-i18n-placeholder="capture.custom_material_placeholder"></label>
 <fieldset class="span-2 additive-fieldset"><legend data-i18n="capture.technical_additives">Technische Zusätze</legend><p data-i18n="capture.technical_additives_help">Mehrfachauswahl möglich. Produktbezeichnungen wie „Rapid“ oder „Pro“ bleiben in der Produktlinie; eigene technische Angaben können frei ergänzt werden.</p><div class="additive-options" id="capture-additive-options"></div><label><span data-i18n="capture.custom_additives">Weitere Zusätze (Komma getrennt)</span><input data-i18n-placeholder="capture.custom_additives_placeholder" id="capture-additives-custom" name="material_additives_custom" placeholder="z. B. High Temperature Pro"></label></fieldset>
-<label><span data-i18n="template.oberflache">Oberfläche</span><select id="capture-finish" name="finish" required></select></label>
+<label><span data-i18n="template.oberflache">Oberfläche</span><select id="capture-finish" name="finish" required></select></label><label hidden id="capture-finish-custom-wrap"><span data-i18n="helper.new_finish">Neue Oberfläche</span><input id="capture-finish-custom" maxlength="64" data-i18n-placeholder="helper.new_finish_placeholder" placeholder="z. B. Satin / Sparkle"></label>
 <label><span data-i18n="template.dichte_g_cm3">Dichte g/cm³</span><input max="10" min="0.01" name="density" required="" step="0.01" type="number" value="1.24"/></label>
 <label><span data-i18n="template.durchmesser_mm">Durchmesser mm</span><input max="10" min="0.1" name="diameter" required="" step="0.01" type="number" value="1.75"/></label>
 <label><span data-i18n="capture.nominal_fill_weight">Nennfüllmenge einer vollen Rolle g</span><input max="10000" min="1" name="nominal_weight" required="" step="1" type="number" value="1000"/><small data-i18n="capture.nominal_fill_weight_help">Bleibt auch bei einer bereits angebrochenen Rolle auf dem Herstellerwert.</small></label>
@@ -254,6 +245,7 @@
 <div class="settings-section-head"><div><h2 data-i18n="location.add_title">Neuen Lagerort anlegen</h2><p class="muted" data-i18n="location.add_help">Der Lagerort wird direkt in Spoolman angelegt.</p></div><button class="dialog-close inline-close" id="close-location-create" type="button" aria-label="Schließen" data-i18n-aria-label="template.schliessen">×</button></div>
 <div class="location-create-form"><label><span data-i18n="location.name">Name</span><input id="new-location-name" maxlength="64" placeholder="z. B. Fila-Schrank2-R1" data-i18n-placeholder="location.name_placeholder"></label><button class="primary-button" id="create-location" type="button" data-i18n="location.execute_create">Lagerort anlegen</button></div>
 </section>
+<div class="view-toggle location-toggle" role="group" data-i18n-aria-label="template.ansicht_wahlen"><button data-location-view="cards" type="button" data-i18n="template.karten">▦ Karten</button><button data-location-view="list" type="button" data-i18n="template.liste">☷ Liste</button></div>
 <div class="location-grid" id="location-grid"></div>
 </section>
 <section class="app-page" data-page-panel="statistiken" hidden="">
@@ -272,20 +264,25 @@
 <section class="card settings-summary-card"><h2 data-i18n="template.spoolman">Spoolman</h2><dl class="detail-list"><div><dt data-i18n="template.status">Status</dt><dd data-i18n="template.prufe" id="setting-spoolman-status">Prüfe …</dd></div><div><dt data-i18n="template.version">Version</dt><dd id="setting-spoolman-version">–</dd></div><div><dt data-i18n="template.url">URL</dt><dd id="setting-spoolman-url">–</dd></div></dl></section>
 <section class="card settings-summary-card"><h2 data-i18n="template.helper">Helper</h2><dl class="detail-list"><div><dt data-i18n="template.version">Version</dt><dd id="setting-helper-version">–</dd></div><div><dt data-i18n="template.zugriff">Zugriff</dt><dd id="setting-access-mode">–</dd></div></dl></section>
 
-<section class="card settings-qr-card span-2"><div class="settings-section-head"><div><h2 data-i18n="settings.labels_links_title">Etiketten &amp; Direktlinks</h2><p class="muted" data-i18n="settings.labels_links_help">Der Helper erzeugt QR-Codes und druckbare SVG-Etiketten aus dem stabilen Link. Den Editor öffnest du direkt an einer Spule. Für lokale QR-Codes nutzt der Helper den kompakten Direktpfad /rptm_sm-helper/s/ID.</p></div><span class="badge cyan" data-i18n="settings.stable_link">Stabiler Link</span></div><label><span data-i18n="settings.public_helper_address">Öffentliche Helper-Adresse</span><input id="qr-base-url" type="url" maxlength="512" placeholder="http://homeassistant.local:8765"></label><div class="qr-settings-preview"><span data-i18n="settings.qr_example">Beispiel</span><code id="qr-base-url-preview">–</code></div><div class="capture-actions compact-actions"><button class="secondary-button" id="use-current-helper-url" type="button" data-i18n="settings.use_current_url">Erkannten Helper-Link übernehmen</button><button class="primary-button" id="save-qr-settings" type="button" data-i18n="settings.save_qr_url">Adresse speichern</button></div><p class="muted small-copy" data-i18n="settings.qr_production_note">Für lokale Etiketten wird die lange Home-Assistant-App-Adresse automatisch auf den direkten QR-Pfad /rptm_sm-helper/s/ID verkürzt.</p></section>
-<section class="card settings-location-card span-2"><div class="settings-section-head"><div><h2 data-i18n="location.settings_title">Drucker, AMS &amp; Lagerorte</h2><p class="muted" data-i18n="location.settings_description">Active Tray enthält den exakten Slot. Jeder reale AMS-/External-Bereich wird über seine technische ID explizit einem nativen Spoolman-Lagerort zugeordnet.</p></div><span class="badge" data-i18n="location.optional">Optional</span></div><div class="extra-field-status is-warning" id="spoolmansync-location-conflict" hidden><strong data-i18n="location.sync_conflict_title">Konflikt mit SpoolmanSync-Lagerortsynchronisation</strong><span data-i18n="location.sync_conflict_help">SpoolmanSync schreibt aktuell selbst Tray-Namen in Spoolmans Lagerort-Feld. Schalte dort „Sync Spoolman location“ aus, bevor der Helper AMS-Lagerorte verwaltet.</span></div><div class="location-settings-grid"><label class="location-mode-setting"><span data-i18n="location.mode">Darstellung</span><select id="location-mode"><option value="native" data-i18n="location.mode_native">Nativen Spoolman-Lagerort verwenden</option><option value="printer" data-i18n="location.mode_printer">Nur Drucker / virtueller Ort</option><option value="printer_ams" data-i18n="location.mode_group">Drucker + AMS, ohne Slot</option><option value="printer_ams_slot" data-i18n="location.mode_detailed">Drucker + AMS + Slot</option><option value="custom" data-i18n="location.mode_custom">Eigene Darstellungstabelle</option></select></label><label class="location-mode-setting"><span data-i18n="location.default_unassign">Standard-Lagerort beim Lösen</span><select id="default-unassigned-location"></select><small data-i18n="location.default_unassign_help">Wird beim X/Lösen eines belegten Sync-Slots verwendet. Der Lagerort muss bereits in Spoolman existieren.</small></label><div class="location-sync-explainer"><strong data-i18n="location.sync_rule_title">Native Lagerort-Regel</strong><small data-i18n="location.sync_rule_help">Seriennummer + AMS-Nummer bilden die technische Identität. Anzeigenamen dürfen sich ändern; der native Spoolman-Lagerort bleibt die explizit gespeicherte Zuordnung. Tray-Details bleiben ausschließlich im Active-Tray-Feld.</small></div></div><div class="extra-field-status" id="extra-field-status"></div><datalist id="location-target-options"></datalist><div class="location-mapping-list" id="location-mapping-list"></div><div class="capture-actions"><button class="secondary-button" id="save-location-settings" type="button" data-i18n="location.save_settings">Einstellungen speichern</button><button class="primary-button" id="sync-location-now" type="button" data-i18n="location.sync_now">Active-Tray-Lagerorte abgleichen</button></div></section></div>
+<section class="card settings-qr-card span-2"><div class="settings-section-head"><div><h2 data-i18n="settings.labels_links_title">Etiketten &amp; Direktlinks</h2><p class="muted" data-i18n="settings.labels_links_help">Der Helper erzeugt QR-Codes und druckbare SVG-Etiketten aus dem stabilen Link. Den Editor öffnest du direkt an einer Spule. Für lokale QR-Codes nutzt der Helper den kompakten Direktpfad /rptm_sm-helper/s/ID.</p></div><span class="badge cyan" data-i18n="settings.stable_link">Stabiler Link</span></div><label><span data-i18n="settings.public_helper_address">Öffentliche Helper-Adresse</span><input id="qr-base-url" type="url" maxlength="512" placeholder="http://homeassistant.local:8765"></label><div class="qr-host-note" id="qr-host-note"></div><div class="qr-settings-preview"><span data-i18n="settings.qr_example">Beispiel</span><code id="qr-base-url-preview">–</code></div><div class="capture-actions compact-actions"><button class="secondary-button" id="use-current-helper-url" type="button" data-i18n="settings.use_current_url">Erkannten Helper-Link übernehmen</button><button class="primary-button" id="save-qr-settings" type="button" data-i18n="settings.save_qr_url">Adresse speichern</button></div><p class="muted small-copy" data-i18n="settings.qr_production_note">Für lokale Etiketten wird die lange Home-Assistant-App-Adresse automatisch auf den direkten QR-Pfad /rptm_sm-helper/s/ID verkürzt.</p></section>
+<section class="card settings-location-card span-2"><div class="settings-section-head"><div><h2 data-i18n="location.settings_title">Drucker, AMS &amp; Lagerorte</h2><p class="muted" data-i18n="location.settings_description">Active Tray enthält den exakten Slot. Jeder reale AMS-/External-Bereich wird über seine technische ID explizit einem nativen Spoolman-Lagerort zugeordnet.</p></div><span class="badge" data-i18n="location.optional">Optional</span></div><div class="extra-field-status is-warning" id="spoolmansync-location-conflict" hidden><strong data-i18n="location.sync_conflict_title">Konflikt mit SpoolmanSync-Lagerortsynchronisation</strong><span data-i18n="location.sync_conflict_help">SpoolmanSync schreibt aktuell selbst Tray-Namen in Spoolmans Lagerort-Feld. Schalte dort „Sync Spoolman location“ aus, bevor der Helper AMS-Lagerorte verwaltet.</span></div><div class="location-settings-grid"><label class="location-mode-setting"><span data-i18n="location.mode">Darstellung</span><select id="location-mode"><option value="native" data-i18n="location.mode_native">Nativen Spoolman-Lagerort verwenden</option><option value="printer" data-i18n="location.mode_printer">Nur Drucker / virtueller Ort</option><option value="printer_ams" data-i18n="location.mode_group">Drucker + AMS, ohne Slot</option><option value="printer_ams_slot" data-i18n="location.mode_detailed">Drucker + AMS + Slot</option><option value="custom" data-i18n="location.mode_custom">Eigene Darstellungstabelle</option></select></label><label class="location-mode-setting"><span data-i18n="location.default_unassign">Standard-Lagerort beim Lösen</span><select id="default-unassigned-location"></select><small data-i18n="location.default_unassign_help">Wird beim X/Lösen eines belegten Sync-Slots verwendet. Der Lagerort muss bereits in Spoolman existieren.</small></label><div class="location-sync-explainer"><strong data-i18n="location.sync_rule_title">Native Lagerort-Regel</strong><small data-i18n="location.sync_rule_help">Seriennummer + AMS-Nummer bilden die technische Identität. Anzeigenamen dürfen sich ändern; der native Spoolman-Lagerort bleibt die explizit gespeicherte Zuordnung. Tray-Details bleiben ausschließlich im Active-Tray-Feld.</small></div></div><div class="extra-field-status" id="extra-field-status"></div><datalist id="location-target-options"></datalist><div class="location-mapping-list" id="location-mapping-list"></div><div class="capture-actions"><button class="secondary-button" id="save-location-settings" type="button" data-i18n="location.save_settings">Einstellungen speichern</button><button class="primary-button" id="sync-location-now" type="button" data-i18n="location.sync_now">Active-Tray-Lagerorte abgleichen</button></div></section>
+<section class="card carrier-settings-card span-2" id="carrier-settings"><header><div><h2 data-i18n="helper.carrier_title">Spulenträger &amp; Automatik</h2><p data-i18n="helper.carrier_intro">Leergewichte direkt im Helper pflegen. Änderungen gelten für neue Erfassungen; bestehende Spulen behalten ihr in Spoolman gespeichertes Leergewicht.</p></div></header><div class="carrier-toolbar"><label><span data-i18n="helper.carrier_filter">Filter</span><select data-carrier-filter><option value="all" data-i18n="helper.carrier_filter_all">Alle Träger</option><option value="measured" data-i18n="helper.carrier_filter_measured">Nur gemessen</option><option value="estimated" data-i18n="helper.carrier_filter_estimated">Nur geschätzt</option></select></label><label><span data-i18n="helper.carrier_sort">Sortierung</span><select data-carrier-sort><option value="name-asc" data-i18n="helper.carrier_sort_name_asc">Name A–Z</option><option value="name-desc" data-i18n="helper.carrier_sort_name_desc">Name Z–A</option><option value="weight-asc" data-i18n="helper.carrier_sort_weight_asc">Leergewicht aufsteigend</option><option value="weight-desc" data-i18n="helper.carrier_sort_weight_desc">Leergewicht absteigend</option></select></label></div><div class="carrier-table"><div class="carrier-head"><span data-i18n="helper.carrier">Träger</span><span data-i18n="helper.body_g">Körper g</span><span data-i18n="helper.core_g">Kern g</span><span data-i18n="helper.source">Quelle</span><span data-i18n="helper.total_tare">Leer gesamt</span></div><div data-carrier-rows></div></div><div class="carrier-add"><button class="secondary-button" data-carrier-add type="button">＋ <span data-i18n="helper.add_carrier">Träger hinzufügen</span></button></div><label class="checkbox-setting auto-sync-setting"><input type="checkbox" data-auto-sync><span><strong data-i18n="helper.auto_sync_title">Externe SpoolmanSync-Zuweisungen automatisch spiegeln</strong><small data-i18n="helper.auto_sync_help">Wenn active_tray außerhalb des Helpers geändert wird, gleicht der Helper den nativen übergeordneten Lagerort über den vorhandenen validierten Location-Sync ab.</small></span></label><div class="capture-actions"><button class="primary-button" data-carrier-save type="button" data-i18n="helper.save_carrier_settings">Träger-Einstellungen speichern</button></div></section>
+<section class="card value-source-hint span-2"><header><div><h2 data-i18n="helper.selection_values_title">Auswahlwerte &amp; Spoolman</h2></div></header><p data-i18n="helper.selection_values_help">Materialien stammen aus vorhandenen Spoolman-Filamenten. Oberflächen und Spulenträger liegen dagegen als Auswahlfelder in Spoolman. Neue Werte werden bei Bedarf ergänzt.</p><p><strong data-i18n="helper.important">Wichtig:</strong> <span data-i18n="helper.choices_cannot_remove">Die aktuelle Spoolman-Version erlaubt bei bestehenden Auswahlfeldern das Entfernen bereits vorhandener Auswahlwerte nicht.</span></p></section></div>
 </section>
 </main>
 <dialog class="spool-detail-dialog" id="spool-detail-dialog">
 <button aria-label="Schließen" data-i18n-aria-label="template.schliessen" class="dialog-close" data-close-spool-dialog="" data-i18n-aria-label="template.schlieen" type="button">×</button>
+<div aria-live="polite" class="dialog-feedback" data-dialog-feedback role="status" hidden></div>
 <div id="spool-detail-content"></div>
 </dialog>
 <dialog class="assignment-dialog" id="assignment-dialog">
 <button aria-label="Schließen" data-i18n-aria-label="template.schliessen" class="dialog-close" data-close-assignment-dialog type="button">×</button>
+<div aria-live="polite" class="dialog-feedback" data-dialog-feedback role="status" hidden></div>
 <div class="assignment-dialog-content" id="assignment-dialog-content"></div>
 </dialog>
 <dialog class="label-editor-dialog" id="label-editor-dialog">
 <button aria-label="Schließen" data-i18n-aria-label="template.schliessen" class="dialog-close" data-close-label-editor type="button">×</button>
+<div aria-live="polite" class="dialog-feedback" data-dialog-feedback role="status" hidden></div>
 <div class="label-editor-content" id="label-editor-content"></div>
 </dialog>
 <div aria-live="polite" class="toast" id="toast" role="status"></div>

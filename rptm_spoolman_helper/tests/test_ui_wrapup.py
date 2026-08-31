@@ -9,7 +9,7 @@ def test_kpi_art_is_wrapped_and_versioned() -> None:
     assert 'class="kpi-status-mark">!</span>' in template
     assert 'class="kpi-status-mark">0</span>' in template
     for name in ("total", "available", "refills", "critical", "low", "empty"):
-        assert f"/img/kpi/{name}.png?v=1.1.0" in template
+        assert f"/img/kpi/{name}.png?v={{{{ version }}}}" in template
 
 
 def test_existing_filament_picker_is_searchable() -> None:

@@ -35,7 +35,7 @@ def test_spool_dialog_prioritizes_physical_spool_actions() -> None:
     share = CAPTURE.index('class="spool-share-panel"', management)
     lifecycle = CAPTURE.index('${lifecyclePanelMarkup(spool)}', management)
     assert primary < maintenance < management < share < lifecycle
-    assert 'Etikett, Zuweisung & Verwaltung' in CAPTURE
+    assert 't("helper.label_management")' in CAPTURE
     assert '.spool-primary-actions' in CSS
     assert '.spool-management-stack' in CSS
 
@@ -45,6 +45,5 @@ def test_routine_maintenance_is_neutral_unless_metadata_needs_attention() -> Non
     assert '.spool-maintenance-panel.needs-attention' in CSS
 
 
-def test_version_and_deeplink_contract_are_kept() -> None:
-    assert '1.1.0' in TEMPLATE
+def test_deeplink_contract_is_kept() -> None:
     assert '/rptm_sm-helper/s/' in TEMPLATE

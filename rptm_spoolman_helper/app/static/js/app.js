@@ -25,6 +25,23 @@ const state = {
 };
 
 const PRINTER_ORDER_STORAGE_KEY = "rptm.printer.order";
+const LOCATION_VIEW_STORAGE_KEY = "rptm.locations.view";
+const BOOT_SESSION_STORAGE_KEY = "rptm.helper.boot.id";
+const CARRIER_FILTER_STORAGE_KEY = "rptm.carriers.filter";
+const CARRIER_SORT_STORAGE_KEY = "rptm.carriers.sort";
+const LEGACY_STORAGE_KEYS = {
+  boot: "rptm.dev.boot.id.v110",
+  carrierFilter: "rptm.dev.carriers.filter.v110",
+  carrierSort: "rptm.dev.carriers.sort.v110",
+  kpiFilter: "rptm.spools.kpiFilter.v102",
+};
+
+const draftCarrierPresets = new Map();
+const draftLocationNames = new Set();
+let carrierSettingsDirty = false;
+let autoSyncRunning = false;
+let autoSyncLastRun = 0;
+let autoSyncLastWarning = "";
 
 const PRINTER_ALIASES = {};
 
@@ -37,6 +54,39 @@ const FILL_RANGES = {
   medium: "25–49 %",
   good: "50–100 %",
 };
+
+function cloneValue(value) {
+  try {
+    return structuredClone(value);
+  } catch (_error) {
+    return JSON.parse(JSON.stringify(value || {}));
+  }
+}
+
+function migrateStoredValue(storage, currentKey, legacyKey) {
+  try {
+    const current = storage.getItem(currentKey);
+    if (current != null) return current;
+    const legacy = storage.getItem(legacyKey);
+    if (legacy == null) return null;
+    storage.setItem(currentKey, legacy);
+    if (storage.getItem(currentKey) === legacy) storage.removeItem(legacyKey);
+    return legacy;
+  } catch (_error) {
+    return null;
+  }
+}
+
+function initializeStorageMigrations() {
+  migrateStoredValue(sessionStorage, BOOT_SESSION_STORAGE_KEY, LEGACY_STORAGE_KEYS.boot);
+  migrateStoredValue(localStorage, CARRIER_FILTER_STORAGE_KEY, LEGACY_STORAGE_KEYS.carrierFilter);
+  migrateStoredValue(localStorage, CARRIER_SORT_STORAGE_KEY, LEGACY_STORAGE_KEYS.carrierSort);
+  try {
+    localStorage.removeItem(LEGACY_STORAGE_KEYS.kpiFilter);
+  } catch (_error) {
+    // Browser storage is optional.
+  }
+}
 
 function apiUrl(path) {
   const base = (document.querySelector('meta[name="rptm-api-base"]')?.content || "/api").replace(/\/$/, "");
@@ -162,13 +212,32 @@ function formatWeight(grams) {
   return `${formatNumber(Math.round(value))} g`;
 }
 
+function activeDialogFeedback() {
+  const dialogs = [...document.querySelectorAll("dialog[open]")];
+  const activeDialog = dialogs[dialogs.length - 1];
+  return activeDialog?.querySelector("[data-dialog-feedback]") || null;
+}
+
+function setFeedbackMessage(target, message, isError) {
+  target.textContent = message;
+  target.classList.toggle("error", isError);
+  target.setAttribute("role", isError ? "alert" : "status");
+  target.setAttribute("aria-live", isError ? "assertive" : "polite");
+  target.hidden = false;
+}
+
 function showToast(message, isError = false) {
   const toast = document.getElementById("toast");
   if (!toast) return;
-  toast.textContent = message;
-  toast.classList.toggle("error", isError);
-  toast.setAttribute("role", isError ? "alert" : "status");
-  toast.setAttribute("aria-live", isError ? "assertive" : "polite");
+  const dialogFeedback = activeDialogFeedback();
+  window.clearTimeout(showToast.dialogTimeout);
+  if (dialogFeedback) {
+    toast.classList.remove("visible");
+    setFeedbackMessage(dialogFeedback, message, isError);
+    showToast.dialogTimeout = window.setTimeout(() => { dialogFeedback.hidden = true; }, isError ? 6000 : 3800);
+    return;
+  }
+  setFeedbackMessage(toast, message, isError);
   toast.classList.add("visible");
   window.clearTimeout(showToast.timeout);
   showToast.timeout = window.setTimeout(() => toast.classList.remove("visible"), isError ? 6000 : 3800);
@@ -532,10 +601,10 @@ function filterTemplate(scope) {
       <label><span>${t("filter.subtype")}</span><select data-filter="subtype">${options(uniqueValues(state.spools, "material_variant"), t("common.all"))}</select></label>
       <label><span>${t("filter.finish")}</span><select data-filter="finish">${optionRows(uniqueValues(state.spools, "finish").map((value) => ({ value, label: localizedFinish(value) })), t("common.all"))}</select></label>
       <label><span>${t("filter.carrier")}</span><select data-filter="carrier">${options(uniqueValues(state.spools, "carrier_type"), t("common.all"))}</select></label>
-      <label><span>${t("filter.assignment")}</span><select data-filter="assignment"><option value="">${t("common.all")}</option><option value="assigned">${t("filter.assigned")}</option><option value="stock">${t("filter.stock")}</option><option value="refill">${t("filter.refill")}</option><option value="normal">${t("filter.normal")}</option><option value="attention">${t("filter.needs_attention")}</option></select></label>
+      <label><span>${t("filter.assignment")}</span><select data-filter="assignment"><option value="">${t("common.all")}</option>${scope === "dashboard" ? `<option value="available">${t("helper.available_filter")}</option>` : ""}<option value="assigned">${t("filter.assigned")}</option><option value="stock">${t("filter.stock")}</option><option value="refill">${t("filter.refill")}</option><option value="normal">${t("filter.normal")}</option><option value="attention">${t("filter.needs_attention")}</option></select></label>
       <label><span>${t("filter.fill")}</span><select data-filter="fill"><option value="">${t("common.all")}</option><option value="empty">${t("fill.empty")} · 0 %</option><option value="critical">${t("fill.critical")} · 1–9 %</option><option value="low">${t("fill.low")} · 10–24 %</option><option value="medium">${t("fill.medium")} · 25–49 %</option><option value="good">${t("fill.good")} · 50–100 %</option></select></label>
     </div>
-  </div><div class="filter-actions"><span class="result-count" data-result-count>–</span><div class="filter-actions-right"><label class="sort-control"><span>${t("filter.sort_label")}</span><select data-filter="sort"><option value="source">${t("filter.sort.source")}</option><option value="id-desc">${t("filter.sort.id_desc")}</option><option value="id-asc">${t("filter.sort.id_asc")}</option><option value="fill-asc">${t("filter.sort.fill_asc")}</option><option value="fill-desc">${t("filter.sort.fill_desc")}</option><option value="weight-asc">${t("filter.sort.weight_asc")}</option><option value="weight-desc">${t("filter.sort.weight_desc")}</option><option value="name-asc">${t("filter.sort.name_asc")}</option><option value="name-desc">${t("filter.sort.name_desc")}</option><option value="vendor-asc">${t("filter.sort.vendor_asc")}</option><option value="vendor-desc">${t("filter.sort.vendor_desc")}</option></select></label><button class="ghost-button" type="button" data-reset-filter>${t("filter.reset")}</button></div></div>`;
+  </div><div class="filter-actions"><span class="result-count" data-result-count>–</span><div class="filter-actions-right"><label class="sort-control"><span>${t("filter.sort_label")}</span><select data-filter="sort"><option value="source">${t("filter.sort.source")}</option><option value="id-desc">${t("filter.sort.id_desc")}</option><option value="id-asc">${t("filter.sort.id_asc")}</option><option value="fill-asc">${t("filter.sort.fill_asc")}</option><option value="fill-desc">${t("filter.sort.fill_desc")}</option><option value="weight-asc">${t("filter.sort.weight_asc")}</option><option value="weight-desc">${t("filter.sort.weight_desc")}</option><option value="name-asc">${t("filter.sort.name_asc")}</option><option value="name-desc">${t("filter.sort.name_desc")}</option><option value="vendor-asc">${t("filter.sort.vendor_asc")}</option><option value="vendor-desc">${t("filter.sort.vendor_desc")}</option></select></label><button class="ghost-button reset-all-filters" type="button" data-reset-filter>${t("helper.reset_all_filters")}</button></div></div>`;
 }
 
 function setLifecycleFilter(panel, value = "active") {
@@ -547,6 +616,24 @@ function setLifecycleFilter(panel, value = "active") {
     button.classList.toggle("active", active);
     button.setAttribute("aria-pressed", String(active));
   });
+}
+
+function resetFilterPanel(panel) {
+  if (!panel) return;
+  panel.querySelectorAll('input, select:not([data-filter="sort"])').forEach((control) => {
+    control.value = control.dataset.filter === "lifecycle" ? "active" : "";
+  });
+  setLifecycleFilter(panel, "active");
+}
+
+function applyDashboardKpiFilter(filter) {
+  const panel = document.querySelector('[data-filter-scope="dashboard"]');
+  if (!panel) return;
+  resetFilterPanel(panel);
+  if (filter === "available") panel.querySelector('[data-filter="assignment"]').value = "available";
+  else if (filter === "refill") panel.querySelector('[data-filter="assignment"]').value = "refill";
+  else if (["critical", "low", "empty"].includes(filter)) panel.querySelector('[data-filter="fill"]').value = filter;
+  renderScope("dashboard");
 }
 
 function initializeFilters() {
@@ -570,8 +657,7 @@ function initializeFilters() {
     const resetButton = panel.querySelector("[data-reset-filter]");
     if (resetButton) {
       resetButton.addEventListener("click", () => {
-        panel.querySelectorAll('input, select:not([data-filter="sort"])').forEach((control) => { control.value = control.dataset.filter === "lifecycle" ? "active" : ""; });
-        setLifecycleFilter(panel, "active");
+        resetFilterPanel(panel);
         renderScope(scope);
       });
     }
@@ -610,6 +696,7 @@ function filteredSpools(scope) {
     const searchMatch = !search || (exactId ? String(spool.id) === exactId : searchText.includes(search));
     const assignment = value("assignment");
     const assignmentMatch = !assignment ||
+      (assignment === "available" && !spool.is_refill && Number(spool.percent || 0) > 0) ||
       (assignment === "assigned" && spool.assigned) ||
       (assignment === "stock" && !spool.assigned) ||
       (assignment === "refill" && spool.is_refill) ||
@@ -949,14 +1036,26 @@ function assignmentTargetLabel(target) {
 }
 
 function assignmentSpoolOptions(filter = "", selectedId = null) {
-  const query = String(filter || "").trim().toLocaleLowerCase("de");
+  const locale = document.documentElement.lang || "de";
+  const query = String(filter || "").trim().toLocaleLowerCase(locale);
   return activeSpools()
     .filter((spool) => {
       if (!query) return true;
-      return [spool.id, spool.vendor_name, spool.filament_name, spool.material, effectiveLocation(spool)]
-        .some((value) => String(value || "").toLocaleLowerCase("de").includes(query));
+      return [
+        spool.id,
+        spool.vendor_name,
+        spool.product_line,
+        spool.filament_name,
+        spool.color_name,
+        spool.material,
+        spool.material_variant,
+        spool.material_additives,
+        spool.finish,
+        spool.color_hex,
+        ...(Array.isArray(spool.multi_color_hexes) ? spool.multi_color_hexes : []),
+      ].some((value) => String(value || "").toLocaleLowerCase(locale).includes(query));
     })
-    .sort((a, b) => `${a.vendor_name} ${a.filament_name}`.localeCompare(`${b.vendor_name} ${b.filament_name}`, "de"))
+    .sort((a, b) => `${a.vendor_name} ${a.filament_name}`.localeCompare(`${b.vendor_name} ${b.filament_name}`, locale))
     .map((spool) => {
       const assignment = spool.assigned ? ` · ${effectiveLocation(spool)}` : "";
       const label = `#${spool.id} · ${spool.vendor_name} · ${spool.filament_name} · ${formatWeight(spool.remaining_weight)}${assignment}`;
@@ -1049,6 +1148,7 @@ async function saveAssignment(button = null) {
   if (!target) return;
   const select = document.getElementById("assignment-spool-select");
   const spoolId = target.clear ? null : Number(target.fixed_spool_id || select?.value || 0);
+  const affectedSpoolId = Number(target.fixed_spool_id || target.affected_spool_id || spoolId || 0);
   if (!target.clear && !spoolId) {
     showAssignmentDialogError(t("printer.select_spool"));
     return;
@@ -1085,8 +1185,8 @@ async function saveAssignment(button = null) {
     });
     const plan = await readJson(planResponse);
     if (!plan.operations?.length) {
+      await refreshAssignmentPresentation(affectedSpoolId);
       showToast(t("printer.assignment_no_changes"));
-      document.getElementById("assignment-dialog")?.close();
       return;
     }
     if (!plan.can_execute) throw new Error(localizedChangeUnavailable());
@@ -1101,14 +1201,21 @@ async function saveAssignment(button = null) {
       }),
     });
     const result = await readJson(response);
+    await refreshAssignmentPresentation(affectedSpoolId);
     showToast(t("printer.assignment_complete", { count: result.executed_operations }));
-    document.getElementById("assignment-dialog")?.close();
-    await loadSpoolman(false);
   } catch (error) {
     showAssignmentDialogError(error.message);
     showToast(error.message, true);
   } finally {
     if (button?.isConnected) button.disabled = false;
+  }
+}
+
+async function refreshAssignmentPresentation(spoolId) {
+  document.getElementById("assignment-dialog")?.close();
+  await loadSpoolman(false);
+  if (spoolId && typeof refreshOpenSpoolDialog === "function") {
+    refreshOpenSpoolDialog(spoolId);
   }
 }
 
@@ -1330,6 +1437,27 @@ function virtualPrinterOptions(selected = "") {
   return none + printers.map((printer) => `<option value="${escapeText(printer.id)}"${String(selected) === String(printer.id) ? " selected" : ""}>${escapeText(printer.name)} · ${Number(printer.slots?.length || 0)} Slots</option>`).join("");
 }
 
+function setLocationView(view) {
+  const normalized = view === "list" ? "list" : "cards";
+  try {
+    localStorage.setItem(LOCATION_VIEW_STORAGE_KEY, normalized);
+  } catch (_error) {
+    // Browser storage is optional.
+  }
+  document.getElementById("location-grid")?.classList.toggle("location-list", normalized === "list");
+  document.querySelectorAll("[data-location-view]").forEach((button) => {
+    button.classList.toggle("active", button.dataset.locationView === normalized);
+  });
+}
+
+function storedLocationView() {
+  try {
+    return localStorage.getItem(LOCATION_VIEW_STORAGE_KEY) || "cards";
+  } catch (_error) {
+    return "cards";
+  }
+}
+
 function renderLocations() {
   const counts = new Map();
   activeSpools().forEach((spool) => {
@@ -1341,15 +1469,20 @@ function renderLocations() {
   // as persistent Spoolman locations here.
   const locations = [...new Set(state.snapshot?.locations || [])].sort((a, b) => a.localeCompare(b, window.RPTM_I18N_META?.language === "en" ? "en" : "de"));
   const container = document.getElementById("location-grid");
-  if (!locations.length) { container.innerHTML = `<div class="card empty-state">${t("location.none")}</div>`; return; }
+  if (!locations.length) {
+    container.innerHTML = `<div class="card empty-state">${t("location.none")}</div>`;
+    setLocationView(storedLocationView());
+    return;
+  }
   const mappings = currentLocationPreferences().virtual_location_mappings || {};
   const virtualById = new Map((state.syncInventory?.virtual_printers || []).map((printer) => [String(printer.id), printer]));
   container.innerHTML = locations.map((location) => {
     const selected = String(mappings[location] || "");
     const mapped = virtualById.get(selected);
     const mappingLabel = mapped ? `${mapped.name} · ${Number(mapped.slots?.length || 0)} Slots` : (window.RPTM_I18N_META?.language === "en" ? "No automatic Sync assignment" : "Keine automatische Sync-Zuweisung");
-    return `<article class="location-card" data-location-card="${escapeText(location)}"><div class="location-top"><span class="location-name">${escapeText(location)}</span><span class="location-count">${counts.get(location) || 0}</span></div><div class="location-meta">${escapeText(t("location.native"))}</div><div class="location-virtual-match"><span>${escapeText(window.RPTM_I18N_META?.language === "en" ? "Virtual printer" : "Virtueller Drucker")}</span><strong>${escapeText(mappingLabel)}</strong></div><button class="secondary-button compact-button" data-edit-location-match="${escapeText(location)}" type="button">${escapeText(t("common.edit"))}</button><div class="location-match-editor" hidden><label><span>${escapeText(window.RPTM_I18N_META?.language === "en" ? "Assign new spools at this location to" : "Neue Spulen dieses Lagerorts automatisch zuordnen zu")}</span><select data-location-virtual-select>${virtualPrinterOptions(selected)}</select></label><p class="muted small-copy">${escapeText(window.RPTM_I18N_META?.language === "en" ? "The first free virtual slot is used. If the location is full, the spool remains unassigned and a warning is shown." : "Verwendet wird der erste freie virtuelle Slot. Ist der Ort voll, bleibt die Spule ohne Slot und es erscheint eine Warnung.")}</p><div class="capture-actions compact-actions"><button class="secondary-button" data-cancel-location-match type="button">${escapeText(t("common.cancel"))}</button><button class="primary-button" data-save-location-match type="button">${escapeText(t("common.save"))}</button></div></div></article>`;
+    return `<article class="location-card" data-location-card="${escapeText(location)}"><div class="location-top"><span class="location-name">${escapeText(location)}</span><span class="location-count">${counts.get(location) || 0}</span></div><div class="location-meta">${escapeText(t("location.native"))}</div><div class="location-virtual-match"><span>${escapeText(window.RPTM_I18N_META?.language === "en" ? "Virtual printer" : "Virtueller Drucker")}</span><strong>${escapeText(mappingLabel)}</strong></div><button class="secondary-button compact-button" data-edit-location-match="${escapeText(location)}" type="button">${escapeText(t("common.edit"))}</button><div class="location-match-editor" hidden><label><span>${escapeText(window.RPTM_I18N_META?.language === "en" ? "Automatically assign spools at this location to" : "Spulen dieses Lagerorts automatisch zuordnen zu")}</span><select data-location-virtual-select>${virtualPrinterOptions(selected)}</select></label><p class="muted small-copy">${escapeText(window.RPTM_I18N_META?.language === "en" ? "New spools and later moves use the first free virtual slot. If a move cannot be assigned, nothing is changed and a message is shown." : "Neue Spulen und spätere Verschiebungen verwenden den ersten freien virtuellen Slot. Kann eine Verschiebung nicht zugeordnet werden, wird nichts geändert und es erscheint ein Hinweis.")}</p><div class="capture-actions compact-actions"><button class="secondary-button" data-cancel-location-match type="button">${escapeText(t("common.cancel"))}</button><button class="primary-button" data-save-location-match type="button">${escapeText(t("common.save"))}</button></div></div></article>`;
   }).join("");
+  setLocationView(storedLocationView());
 }
 
 async function saveLocationVirtualMatch(card) {
@@ -1368,6 +1501,156 @@ async function saveLocationVirtualMatch(card) {
 }
 
 
+function carrierOverrides() {
+  return currentLocationPreferences()?.carrier_overrides || {};
+}
+
+function mergedCarrierPresets() {
+  const byName = new Map();
+  (state.catalog?.carrier_presets || []).forEach((preset) => {
+    if (preset?.name) byName.set(String(preset.name), { ...preset });
+  });
+  Object.entries(carrierOverrides()).forEach(([name, override]) => {
+    const base = byName.get(name) || { name, custom: true };
+    const body = Number(override?.body_weight ?? base.body_weight ?? base.empty_weight ?? 0);
+    const core = Number(override?.default_core_weight ?? base.default_core_weight ?? 0);
+    byName.set(name, {
+      ...base,
+      name,
+      body_weight: body,
+      default_core_weight: core,
+      empty_weight: body + core,
+      status: override?.status || base.status || "measured",
+      custom: true,
+    });
+  });
+  draftCarrierPresets.forEach((preset, name) => {
+    byName.set(name, { ...preset, name, custom: true, draft: true });
+  });
+  return [...byName.values()].sort((left, right) => String(left.name).localeCompare(
+    String(right.name),
+    document.documentElement.lang || "de",
+  ));
+}
+
+function carrierFilterValue() {
+  try {
+    return localStorage.getItem(CARRIER_FILTER_STORAGE_KEY) || "all";
+  } catch (_error) {
+    return "all";
+  }
+}
+
+function carrierSortValue() {
+  try {
+    return localStorage.getItem(CARRIER_SORT_STORAGE_KEY) || "name-asc";
+  } catch (_error) {
+    return "name-asc";
+  }
+}
+
+function carrierRowsMarkup() {
+  return mergedCarrierPresets().filter((item) => !item.draft).map((item) => {
+    const total = Number(item.body_weight || 0) + Number(item.default_core_weight || 0);
+    const status = item.status === "estimated" ? "estimated" : "measured";
+    return `<div class="carrier-row" data-carrier-row data-carrier-status="${status}" data-carrier-total-value="${total}">
+      <input data-carrier-name value="${escapeText(item.name)}" aria-label="${escapeText(t("helper.carrier_name"))}" data-i18n-aria-label="helper.carrier_name">
+      <input data-carrier-body type="number" min="0" max="5000" step="0.1" value="${Number(item.body_weight || 0)}" aria-label="${escapeText(t("helper.carrier_body_g"))}" data-i18n-aria-label="helper.carrier_body_g">
+      <input data-carrier-core type="number" min="0" max="2000" step="0.1" value="${Number(item.default_core_weight || 0)}" aria-label="${escapeText(t("helper.carrier_core_g"))}" data-i18n-aria-label="helper.carrier_core_g">
+      <select data-carrier-status aria-label="${escapeText(t("helper.source"))}" data-i18n-aria-label="helper.source"><option value="measured"${status === "measured" ? " selected" : ""}>${escapeText(t("helper.measured"))}</option><option value="estimated"${status === "estimated" ? " selected" : ""}>${escapeText(t("helper.estimated"))}</option></select>
+      <output data-carrier-total>${formatNumber(total, 1)} g</output>
+    </div>`;
+  }).join("");
+}
+
+function carrierSettingsFingerprint() {
+  const preferences = currentLocationPreferences();
+  return JSON.stringify({
+    carriers: mergedCarrierPresets().filter((item) => !item.draft).map((item) => [item.name, item.body_weight, item.default_core_weight, item.status]),
+    auto: preferences?.auto_sync_external_assignments !== false,
+  });
+}
+
+function applyCarrierView(panel = document.getElementById("carrier-settings")) {
+  const rowsTarget = panel?.querySelector("[data-carrier-rows]");
+  if (!panel || !rowsTarget) return;
+  const filter = panel.querySelector("[data-carrier-filter]")?.value || carrierFilterValue();
+  const sort = panel.querySelector("[data-carrier-sort]")?.value || carrierSortValue();
+  const rows = [...rowsTarget.querySelectorAll("[data-carrier-row]")];
+  const compareText = (left, right) => String(left || "").localeCompare(String(right || ""), document.documentElement.lang || "de", { sensitivity: "base", numeric: true });
+  rows.forEach((row) => {
+    const status = row.querySelector("[data-carrier-status]")?.value || row.dataset.carrierStatus || "measured";
+    row.dataset.carrierStatus = status;
+    row.hidden = filter !== "all" && status !== filter;
+  });
+  rows.sort((left, right) => {
+    const leftName = left.querySelector("[data-carrier-name]")?.value || "";
+    const rightName = right.querySelector("[data-carrier-name]")?.value || "";
+    const leftWeight = Number(left.dataset.carrierTotalValue || 0);
+    const rightWeight = Number(right.dataset.carrierTotalValue || 0);
+    if (sort === "name-desc") return compareText(rightName, leftName);
+    if (sort === "weight-asc") return leftWeight - rightWeight || compareText(leftName, rightName);
+    if (sort === "weight-desc") return rightWeight - leftWeight || compareText(leftName, rightName);
+    return compareText(leftName, rightName);
+  });
+  rows.forEach((row) => rowsTarget.appendChild(row));
+}
+
+function renderCarrierSettings() {
+  const panel = document.getElementById("carrier-settings");
+  if (!panel || carrierSettingsDirty) return;
+  const fingerprint = carrierSettingsFingerprint();
+  if (panel.dataset.fingerprint === fingerprint) return;
+  const rows = panel.querySelector("[data-carrier-rows]");
+  if (rows) rows.innerHTML = carrierRowsMarkup();
+  const filter = panel.querySelector("[data-carrier-filter]");
+  const sort = panel.querySelector("[data-carrier-sort]");
+  const auto = panel.querySelector("[data-auto-sync]");
+  if (filter) filter.value = carrierFilterValue();
+  if (sort) sort.value = carrierSortValue();
+  if (auto) auto.checked = currentLocationPreferences()?.auto_sync_external_assignments !== false;
+  panel.dataset.fingerprint = fingerprint;
+  applyCarrierView(panel);
+}
+
+function updateCarrierRow(row) {
+  if (!row) return;
+  const body = Number(row.querySelector("[data-carrier-body]")?.value || 0);
+  const core = Number(row.querySelector("[data-carrier-core]")?.value || 0);
+  const total = row.querySelector("[data-carrier-total]");
+  if (total) total.textContent = `${formatNumber(body + core, (body + core) % 1 ? 1 : 0)} g`;
+  row.dataset.carrierTotalValue = String(body + core);
+}
+
+async function saveCarrierSettings(button) {
+  const panel = button.closest("#carrier-settings");
+  const overrides = {};
+  panel.querySelectorAll("[data-carrier-row]").forEach((row) => {
+    const name = String(row.querySelector("[data-carrier-name]")?.value || "").trim();
+    if (!name) return;
+    overrides[name] = {
+      body_weight: Number(row.querySelector("[data-carrier-body]")?.value || 0),
+      default_core_weight: Number(row.querySelector("[data-carrier-core]")?.value || 0),
+      status: row.querySelector("[data-carrier-status]")?.value === "estimated" ? "estimated" : "measured",
+    };
+  });
+  const preferences = cloneValue(currentLocationPreferences());
+  preferences.carrier_overrides = overrides;
+  preferences.auto_sync_external_assignments = Boolean(panel.querySelector("[data-auto-sync]")?.checked);
+  button.disabled = true;
+  try {
+    await persistHelperPreferences(preferences, { notify: false });
+    carrierSettingsDirty = false;
+    panel.dataset.fingerprint = "";
+    renderCarrierSettings();
+    showToast(t("helper.carrier_settings_saved"));
+  } catch (error) {
+    showToast(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function currentLocationPreferences() {
   return state.locationPreferences || state.catalog?.location_preferences || {
     location_mode: "printer",
@@ -1380,6 +1663,9 @@ function currentLocationPreferences() {
     printer_aliases: {},
     ams_aliases: {},
     printer_order: [],
+    label_template: {},
+    carrier_overrides: {},
+    auto_sync_external_assignments: true,
   };
 }
 
@@ -1452,9 +1738,65 @@ function renderQrSettings(preferences) {
     input.value = preferences.qr_base_url || suggestedQrBaseUrl();
     input.dataset.initialized = "true";
   }
+  updateQrHostNote();
   if (preview) {
     const base = input.value.trim().replace(/\/$/, "");
     preview.textContent = base ? (shortQrPreviewUrl(base) || base) : t("settings.qr_base_missing");
+  }
+}
+
+function suggestedDirectHelperBase() {
+  const host = window.location.hostname;
+  const port = Number(state.settings?.port || 8765);
+  if (!host) return "";
+  const displayHost = host.includes(":") ? `[${host}]` : host;
+  return `http://${displayHost}:${port}/rptm_sm-helper`;
+}
+
+function updateQrHostNote() {
+  const input = document.getElementById("qr-base-url");
+  const note = document.getElementById("qr-host-note");
+  if (!input || !note) return;
+  let hostname = "";
+  const direct = suggestedDirectHelperBase();
+  try {
+    const parsed = new URL(input.value || "http://invalid");
+    hostname = parsed.hostname.toLowerCase();
+    if (parsed.pathname.startsWith("/api/hassio_ingress/") || parsed.pathname.startsWith("/local_rptm_spoolman_helper")) {
+      input.value = direct;
+      hostname = window.location.hostname.toLowerCase();
+    }
+  } catch (_error) {
+    hostname = "";
+  }
+  const currentHost = window.location.hostname.toLowerCase();
+  if (hostname === "homeassistant.local") {
+    const canOffer = currentHost && currentHost !== "homeassistant.local";
+    note.innerHTML = `<strong>homeassistant.local</strong><span>${escapeText(t("helper.mdns_help"))}</span>${canOffer ? `<button class="secondary-button compact-button" data-use-direct-base type="button">${escapeText(t("helper.use_device_address"))}: ${escapeText(direct)}</button>` : ""}`;
+    note.classList.add("is-warning");
+  } else {
+    note.innerHTML = `<span>${escapeText(t("helper.local_route_help"))}</span>`;
+    note.classList.remove("is-warning");
+  }
+}
+
+async function useDirectHelperBase(button) {
+  const input = document.getElementById("qr-base-url");
+  const direct = suggestedDirectHelperBase();
+  if (!input || !direct) return;
+  input.value = direct;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  const preferences = collectLocationPreferences();
+  preferences.qr_base_url = direct;
+  button.disabled = true;
+  try {
+    await persistHelperPreferences(preferences, { notify: false });
+    updateQrHostNote();
+    showToast(t("helper.direct_address_saved"));
+  } catch (error) {
+    showToast(error.message, true);
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -1561,6 +1903,9 @@ function collectLocationPreferences() {
     printer_aliases: printerAliases,
     ams_aliases: amsAliases,
     printer_order: [...(current.printer_order || [])],
+    label_template: cloneValue(current.label_template || {}),
+    carrier_overrides: cloneValue(current.carrier_overrides || {}),
+    auto_sync_external_assignments: current.auto_sync_external_assignments !== false,
   };
 }
 
@@ -1666,7 +2011,6 @@ function updateDashboardMetrics() {
   document.getElementById("metric-empty").textContent = count("empty");
   document.getElementById("metric-weight").textContent = formatNumber(spools.reduce((sum, spool) => sum + Number(spool.remaining_weight || 0), 0) / 1000, 1);
   document.getElementById("assignment-count").textContent = assigned;
-  document.getElementById("refill-count").textContent = refills;
   const sync = document.getElementById("sync-status");
   sync.textContent = assigned ? t("common.connected") : t("sync.no_assignments");
   sync.className = assigned ? "fill-good" : "muted";
@@ -1683,6 +2027,7 @@ function renderAll() {
   switchPrinterView(state.printerView);
   renderLocations();
   renderLocationSettings();
+  renderCarrierSettings();
   renderStatistics();
   renderRefills();
 }
@@ -1740,6 +2085,69 @@ async function loadRuntime() {
   await loadSpoolmanSyncLinks();
 }
 
+async function handleServerBoot() {
+  try {
+    const response = await fetch(apiUrl("helper/instance"), { cache: "no-store" });
+    const payload = await readJson(response);
+    const bootId = String(payload?.boot_id || "");
+    if (!bootId) return;
+    let previous = "";
+    try {
+      previous = sessionStorage.getItem(BOOT_SESSION_STORAGE_KEY) || "";
+      sessionStorage.setItem(BOOT_SESSION_STORAGE_KEY, bootId);
+    } catch (_error) {
+      previous = "";
+    }
+    if (previous === bootId || publicDeepLinkRequest()) return;
+    localStorage.setItem("rptm.activePage", "dashboard");
+    routeTo("dashboard");
+  } catch (_error) {
+    // Normal navigation must continue if process identity is unavailable.
+  }
+}
+
+async function autoSyncExternalAssignments(force = false) {
+  const preferences = currentLocationPreferences();
+  if (preferences?.auto_sync_external_assignments === false || autoSyncRunning) return;
+  const now = Date.now();
+  if (!force && now - autoSyncLastRun < 10000) return;
+  autoSyncLastRun = now;
+  autoSyncRunning = true;
+  try {
+    const previewResponse = await fetch(apiUrl("spoolman/location-sync/preview"), { method: "POST", cache: "no-store" });
+    const preview = await readJson(previewResponse);
+    if (preview.can_execute && Number(preview.planned_operations || 0) > 0) {
+      const executeResponse = await fetch(apiUrl("spoolman/location-sync/execute"), {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ preview_id: preview.preview_id, confirmation: "WRITE_LOCATIONS_TO_SPOOLMAN" }),
+      });
+      const result = await readJson(executeResponse);
+      if (Number(result.executed_operations || 0) > 0) {
+        showToast(t("helper.auto_sync_done", { count: result.executed_operations }));
+        window.setTimeout(() => loadSpoolman(false), 250);
+      }
+      autoSyncLastWarning = "";
+    } else {
+      const missing = [...(preview.missing_mappings || []), ...(preview.missing_targets || [])].join(" · ");
+      if (missing && missing !== autoSyncLastWarning) {
+        autoSyncLastWarning = missing;
+        showToast(t("helper.auto_sync_waiting", { missing }), true);
+      }
+    }
+  } catch (error) {
+    // A conflict is expected when SpoolmanSync owns native location writes.
+    const message = String(error?.message || "");
+    if (message && message !== autoSyncLastWarning) {
+      autoSyncLastWarning = message;
+      console.info("[RPTM] Automatic location sync skipped:", message);
+    }
+  } finally {
+    autoSyncRunning = false;
+  }
+}
+
 async function loadSpoolman(manual = false) {
   const refreshButton = document.getElementById("header-refresh");
   refreshButton.classList.add("loading");
@@ -1772,6 +2180,7 @@ async function loadSpoolman(manual = false) {
     renderAll();
     document.dispatchEvent(new CustomEvent("rptm:data-loaded", { detail: { catalog: state.catalog, spools: state.spools } }));
     maybeOpenDeepLinkedSpool();
+    window.setTimeout(() => autoSyncExternalAssignments(false), 400);
     if (manual) showToast(t("spool.loaded", { count: state.spools.length }));
   } catch (error) {
     console.error(error);
@@ -1799,6 +2208,18 @@ function bindEvents() {
     }
   });
   document.getElementById("qr-base-url")?.addEventListener("input", () => renderQrSettings(currentLocationPreferences()));
+  document.querySelectorAll("[data-location-view]").forEach((button) => {
+    button.addEventListener("click", () => setLocationView(button.dataset.locationView));
+  });
+  document.querySelectorAll(".dashboard-kpi[data-kpi-filter]").forEach((card) => {
+    const activate = () => applyDashboardKpiFilter(card.dataset.kpiFilter);
+    card.addEventListener("click", activate);
+    card.addEventListener("keydown", (event) => {
+      if (!["Enter", " "].includes(event.key)) return;
+      event.preventDefault();
+      activate();
+    });
+  });
   document.getElementById("sync-location-now")?.addEventListener("click", syncLocationsNow);
   document.getElementById("open-spoolmansync")?.addEventListener("click", (event) => {
     if (event.currentTarget.getAttribute("aria-disabled") === "true") event.preventDefault();
@@ -1830,19 +2251,65 @@ function bindEvents() {
   });
 
   document.addEventListener("change", (event) => {
-
-
+    if (event.target.matches("[data-carrier-filter]")) {
+      try { localStorage.setItem(CARRIER_FILTER_STORAGE_KEY, event.target.value || "all"); } catch (_error) { /* optional */ }
+      applyCarrierView(event.target.closest("#carrier-settings"));
+      return;
+    }
+    if (event.target.matches("[data-carrier-sort]")) {
+      try { localStorage.setItem(CARRIER_SORT_STORAGE_KEY, event.target.value || "name-asc"); } catch (_error) { /* optional */ }
+      applyCarrierView(event.target.closest("#carrier-settings"));
+      return;
+    }
+    if (event.target.matches("#carrier-settings input, #carrier-settings select")) {
+      carrierSettingsDirty = true;
+      if (event.target.matches("[data-carrier-status]")) {
+        const row = event.target.closest("[data-carrier-row]");
+        if (row) row.dataset.carrierStatus = event.target.value || "measured";
+        applyCarrierView(event.target.closest("#carrier-settings"));
+      }
+    }
   });
 
   document.addEventListener("input", (event) => {
-    if (event.target.id !== "assignment-spool-search") return;
-    const select = document.getElementById("assignment-spool-select");
-    if (!select) return;
-    const selected = Number(select.value || 0) || state.assignmentTarget?.spool_id || null;
-    select.innerHTML = assignmentSpoolOptions(event.target.value, selected);
+    if (event.target.id === "assignment-spool-search") {
+      const select = document.getElementById("assignment-spool-select");
+      if (select) {
+        const selected = Number(select.value || 0) || state.assignmentTarget?.spool_id || null;
+        select.innerHTML = assignmentSpoolOptions(event.target.value, selected);
+      }
+    }
+    if (event.target.matches("#carrier-settings input, #carrier-settings select")) carrierSettingsDirty = true;
+    if (event.target.matches("[data-carrier-body], [data-carrier-core]")) {
+      const panel = event.target.closest("#carrier-settings");
+      updateCarrierRow(event.target.closest("[data-carrier-row]"));
+      if ((panel?.querySelector("[data-carrier-sort]")?.value || "").startsWith("weight-")) applyCarrierView(panel);
+    }
+    if (event.target.matches("[data-carrier-name]")) {
+      const panel = event.target.closest("#carrier-settings");
+      if ((panel?.querySelector("[data-carrier-sort]")?.value || "").startsWith("name-")) applyCarrierView(panel);
+    }
   });
 
   document.addEventListener("click", (event) => {
+    const addCarrier = event.target.closest("[data-carrier-add]");
+    if (addCarrier) {
+      const rows = addCarrier.closest("#carrier-settings")?.querySelector("[data-carrier-rows]");
+      rows?.insertAdjacentHTML("beforeend", `<div class="carrier-row" data-carrier-row data-carrier-status="measured" data-carrier-total-value="0"><input data-carrier-name placeholder="${escapeText(t("helper.new_carrier"))}" data-i18n-placeholder="helper.new_carrier"><input data-carrier-body type="number" min="0" max="5000" step="0.1" value="0"><input data-carrier-core type="number" min="0" max="2000" step="0.1" value="0"><select data-carrier-status><option value="measured">${escapeText(t("helper.measured"))}</option><option value="estimated">${escapeText(t("helper.estimated"))}</option></select><output data-carrier-total>0 g</output></div>`);
+      carrierSettingsDirty = true;
+      rows?.lastElementChild?.querySelector("[data-carrier-name]")?.focus();
+      return;
+    }
+    const saveCarriers = event.target.closest("[data-carrier-save]");
+    if (saveCarriers) {
+      saveCarrierSettings(saveCarriers);
+      return;
+    }
+    const directBase = event.target.closest("[data-use-direct-base]");
+    if (directBase) {
+      useDirectHelperBase(directBase);
+      return;
+    }
     const printerView = event.target.closest("[data-printer-view]");
     if (printerView) {
       switchPrinterView(printerView.dataset.printerView);
@@ -2010,6 +2477,7 @@ async function initializeLanguageSwitch() {
 }
 
 async function start() {
+  initializeStorageMigrations();
   bindEvents();
   await initializeLanguageSwitch();
   window.RPTM_LANGUAGE_READY = true;
@@ -2017,6 +2485,7 @@ async function start() {
   handleRoute();
   try {
     await loadRuntime();
+    await handleServerBoot();
     await loadSpoolman(false);
   } catch (error) {
     console.error(error);

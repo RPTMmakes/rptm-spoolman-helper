@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.1.1 - 2026-08-29
+
+### Changed
+
+- Integrate the existing 1.1.0 frontend behavior into the regular application files and remove the late-loaded feature layer, runtime function overrides and broad DOM observer.
+- Register the Helper instance endpoint through the normal API router and remove the import-time route patch.
+- Use `config.yaml` as the authoritative version source for runtime reporting, asset cache keys, startup logging and Docker builds.
+- Move browser-local 1.1.0 development keys to stable names while migrating existing values once without losing user settings.
+- Remove the obsolete dashboard block for refill/reusable-spool counters.
+
+### Fixed
+
+- Recover independently valid Helper settings when one persisted field or nested carrier/label value is invalid, without rewriting the damaged source file automatically.
+- Use the LIVE direct port for QR fallback links.
+- Keep label, carrier and external-assignment preferences when saving other Helper settings.
+- Refresh an open spool detail after assignment/location changes and show feedback inside active dialogs instead of behind their modal backdrop.
+- Apply mapped virtual-location assignments in both directions: moving an existing spool to a mapped native location now keeps or selects the first free virtual slot instead of clearing `active_tray`.
+
+### CI and tests
+
+- Compile Python sources, validate locale JSON, compare German/English translation keys, verify version consistency, run regression tests and build/inspect the Docker image in CI.
+- Cover regular instance-route registration, rendered asset versioning, settings recovery and the absence of runtime override infrastructure with focused regression tests.
+
 ## 1.1.0 - 2026-08-18
 
 ### Added

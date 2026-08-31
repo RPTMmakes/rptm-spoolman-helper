@@ -54,7 +54,10 @@ from app.services.spool_assignment_service import (
     SpoolAssignmentError,
     spool_assignment_service,
 )
-from app.services.virtual_location_assignment_service import virtual_location_assignment_service
+from app.services.virtual_location_assignment_service import (
+    VirtualLocationAssignmentError,
+    virtual_location_assignment_service,
+)
 from app.services.label_service import render_label_svg, render_qr_svg
 from app.services.location_catalog_service import (
     LocationCatalogError,
@@ -75,7 +78,7 @@ from app.services.spool_filament_change_service import (
     build_spool_filament_change_preview,
     spool_filament_change_service,
 )
-from app.services.status_service import health_payload, version_payload
+from app.services.status_service import health_payload, instance_payload, version_payload
 from app.services.spoolmansync_service import (
     SpoolmanSyncConnectionError,
     spoolmansync_client,
@@ -119,6 +122,12 @@ async def health() -> dict[str, str]:
 async def version() -> dict[str, str]:
     """Return application version information."""
     return version_payload()
+
+
+@router.get("/helper/instance", tags=["helper", "system"])
+async def helper_instance() -> dict[str, str]:
+    """Return an ID that changes whenever this Helper process starts."""
+    return instance_payload()
 
 
 @router.get("/settings", tags=["system"])
@@ -305,7 +314,11 @@ def _public_spool_short_link(spool_id: int) -> str:
         )
     parsed = urlsplit(base_url)
     saved_path = parsed.path.rstrip("/")
-    local_paths = {f"/local_{settings.slug}", "/local_rptm_spoolman_helper", "/local_rptm_spoolman_helper"}
+    local_paths = {
+        f"/local_{settings.slug}",
+        "/local_rptm_spoolman_helper",
+        "/local_rptm_spoolman_helper_dev",
+    }
 
     # The HA stable/local route is useful for opening the dashboard, but it makes
     # QR payloads unnecessarily long and has proven capable of dropping the
@@ -425,6 +438,31 @@ async def spoolman_assignment_preview(
     try:
         catalog = await spoolman_client.get_raw_catalog()
         if request.destination_type == "location":
+            preferences = helper_settings_service.load()
+            mapped_target = await virtual_location_assignment_service.resolve_existing_spool_target(
+                str(request.target_location or ""),
+                catalog,
+                preferences,
+                spool_id=int(request.spool_id or 0),
+                force=True,
+            )
+            if mapped_target is not None:
+                if await _spoolmansync_location_sync_enabled():
+                    _raise_spoolmansync_location_conflict()
+                mapped_request = SpoolAssignmentPreviewRequest(
+                    destination_type="sync",
+                    printer_serial=mapped_target["printer_serial"],
+                    printer_name=mapped_target["virtual_printer_name"],
+                    assignment_type="ams",
+                    ams_number=1,
+                    slot_number=mapped_target["slot_number"],
+                    spool_id=request.spool_id,
+                )
+                return spool_assignment_service.build_preview(
+                    mapped_request,
+                    catalog,
+                    exact_active_tray=mapped_target["active_tray"],
+                )
             return spool_assignment_service.build_preview(request, catalog)
         if await _spoolmansync_location_sync_enabled():
             _raise_spoolmansync_location_conflict()
@@ -449,6 +487,11 @@ async def spoolman_assignment_preview(
     except SpoolAssignmentError as exc:
         if exc.key == "error.assignment_exact_tray_id_missing" and registry_error:
             exc.params["registry_error"] = registry_error
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=exc.as_detail(),
+        ) from exc
+    except VirtualLocationAssignmentError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=exc.as_detail(),
@@ -769,5 +812,3 @@ async def spoolman_sync() -> dict[str, Any]:
         return await spoolman_client.get_snapshot()
     except (SpoolmanConnectionError, SpoolmanOperationError) as exc:
         _raise_spoolman_http_error(exc)
-
-

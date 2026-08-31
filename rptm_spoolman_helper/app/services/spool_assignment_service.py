@@ -274,7 +274,10 @@ class SpoolAssignmentService:
         exist in Spoolman as well.
         """
         if assignment.is_virtual:
-            desired = self._printer_name(assignment, catalog, preferences)
+            desired = (
+                str(preferred_printer_name or "").strip()
+                or self._printer_name(assignment, catalog, preferences)
+            )
         else:
             desired = str(
                 preferences.sync_location_mappings.get(assignment.group_key)
@@ -523,22 +526,25 @@ class SpoolAssignmentService:
         if target_assignment is None:
             raise SpoolAssignmentError("error.assignment_slot_required")
 
-        occupants = self._occupants(catalog, target, preferences)
         selected = self._raw_spool(catalog, request.spool_id) if request.spool_id else None
         selected_id = int(selected.get("id") or 0) if selected is not None else None
+        occupants = self._occupants(catalog, target, preferences)
+        displaced_occupants = [
+            occupant
+            for occupant in occupants
+            if selected_id is None or int(occupant.get("id") or 0) != selected_id
+        ]
         unassigned_location = self._unassigned_location(catalog, preferences)
         operations: list[dict[str, Any]] = []
-        if occupants and unassigned_location is None:
+        if displaced_occupants and unassigned_location is None:
             raise SpoolAssignmentError("error.assignment_default_location_missing")
 
         # Clearing a real/virtual slot always parks the previous occupant in the
         # user-selected default location. The exact Sync slot remains solely in
         # active_tray, and once that assignment is removed there is no reason to
         # keep an AMS-derived native location behind.
-        for occupant in occupants:
+        for occupant in displaced_occupants:
             occupant_id = int(occupant.get("id") or 0)
-            if selected_id is not None and occupant_id == selected_id:
-                continue
             current_location = self._location_text(occupant.get("location"))
             payload: dict[str, Any] = {
                 "extra": {"active_tray": json.dumps("", ensure_ascii=False)},

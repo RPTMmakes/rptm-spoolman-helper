@@ -2,9 +2,9 @@
 
 RPTM Spoolman Helper is a Home Assistant companion app for Spoolman that focuses on the everyday workflow around product lines, colors and physical spools/refills while keeping Spoolman as the inventory source of truth.
 
-**Stable version: `1.1.0`**
+**Stable version: `1.1.1`**
 
-> **1.1.0:** adds location list view, prominent spool assignment, improved label editing/zoom/persistence, editable carrier presets, partial-stock capture for additional colors, dashboard KPI filters and external SpoolmanSync location mirroring.
+> **1.1.1:** stabilizes the existing 1.1.0 feature set, removes runtime patching, centralizes version handling and strengthens settings recovery and CI checks. It adds no new user workflows.
 
 ## Why this project exists
 

@@ -8,6 +8,11 @@ const captureState = {
 const CUSTOM_LOCATION_VALUE = "__custom_location__";
 const CUSTOM_CARRIER_VALUE = "__custom_carrier__";
 const NEW_COLOR_VALUE = "__new_color__";
+const CUSTOM_FINISH_VALUE = "__custom_finish__";
+const LABEL_DRAFT_STORAGE_KEY = "rptm.label.editor.draft";
+const LABEL_ZOOM_STORAGE_KEY = "rptm.label.preview.zoom";
+const LEGACY_LABEL_DRAFT_STORAGE_KEY = "rptm.label.editor.draft.v110";
+const LEGACY_LABEL_ZOOM_STORAGE_KEY = "rptm.label.preview.zoom.v110";
 
 function captureEscape(value) {
   return escapeText(value);
@@ -23,7 +28,94 @@ function catalogLocations() {
 }
 
 function catalogCarriers() {
-  return state.catalog?.carrier_presets || [];
+  return mergedCarrierPresets();
+}
+
+function readJsonStorage(key, legacyKey, fallback = null) {
+  try {
+    const raw = migrateStoredValue(localStorage, key, legacyKey);
+    return raw == null ? fallback : JSON.parse(raw);
+  } catch (_error) {
+    return fallback;
+  }
+}
+
+function writeJsonStorage(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (_error) {
+    // Browser storage is optional.
+  }
+}
+
+function refreshDraftCarrierOptions() {
+  const drafts = [...draftCarrierPresets.values()];
+  document.querySelectorAll('[data-unit-field="carrier_type"]').forEach((select) => {
+    const selectedBefore = select.value;
+    select.querySelectorAll("option[data-draft-carrier]").forEach((option) => option.remove());
+    drafts.forEach((preset) => {
+      if ([...select.options].some((option) => option.value === preset.name)) return;
+      const option = document.createElement("option");
+      option.value = preset.name;
+      option.dataset.draftCarrier = "true";
+      option.textContent = `${preset.name} · ${t("helper.draft")}`;
+      const customOption = [...select.options].find((item) => item.value === CUSTOM_CARRIER_VALUE);
+      if (customOption) select.insertBefore(option, customOption);
+      else select.appendChild(option);
+    });
+    if ([...select.options].some((option) => option.value === selectedBefore)) select.value = selectedBefore;
+  });
+}
+
+function captureDraftCarrierFromRow(row) {
+  if (!row) return;
+  const select = row.querySelector('[data-unit-field="carrier_type"]');
+  if (!select || select.value !== CUSTOM_CARRIER_VALUE) return;
+  const name = String(row.querySelector('[data-unit-field="custom_carrier_name"]')?.value || "").trim();
+  const empty = Number(row.querySelector('[data-unit-field="carrier_empty_weight"]')?.value || 0);
+  const core = Number(row.querySelector('[data-unit-field="core_weight"]')?.value || 0);
+  const status = row.querySelector('[data-unit-field="spool_weight_source"]')?.value === "estimated" ? "estimated" : "measured";
+  if (!name || empty <= 0) return;
+  draftCarrierPresets.set(name, {
+    name,
+    body_weight: Math.max(0, empty - core),
+    default_core_weight: core,
+    empty_weight: empty,
+    status,
+    custom: true,
+    draft: true,
+  });
+  refreshDraftCarrierOptions();
+}
+
+function refreshDraftLocationOptions() {
+  const drafts = [...draftLocationNames].sort((left, right) => left.localeCompare(right, document.documentElement.lang || "de"));
+  document.querySelectorAll('[data-capture-location], #add-spool-location, #add-refill-location').forEach((select) => {
+    if (!select) return;
+    const selectedBefore = select.value;
+    select.querySelectorAll("option[data-draft-location]").forEach((option) => option.remove());
+    drafts.forEach((name) => {
+      if ([...select.options].some((option) => option.value === name)) return;
+      const option = document.createElement("option");
+      option.value = name;
+      option.dataset.draftLocation = "true";
+      option.textContent = `${name} · ${t("helper.draft")}`;
+      const customOption = [...select.options].find((item) => item.value === CUSTOM_LOCATION_VALUE);
+      if (customOption) select.insertBefore(option, customOption);
+      else select.appendChild(option);
+    });
+    if ([...select.options].some((option) => option.value === selectedBefore)) select.value = selectedBefore;
+  });
+}
+
+function captureDraftLocationFromInput(input) {
+  const field = input?.closest("[data-location-field]");
+  const select = field?.querySelector("select");
+  if (!select || select.value !== CUSTOM_LOCATION_VALUE) return;
+  const name = String(input.value || "").trim();
+  if (!name) return;
+  draftLocationNames.add(name);
+  refreshDraftLocationOptions();
 }
 
 function customLocationInput(select) {
@@ -131,9 +223,13 @@ function newColorRow(values = {}) {
       <label data-add-color-direction hidden><span>${captureEscape(localText("Mehrfarbentyp", "Multi-color type"))}</span><select data-add-color-field="multi_color_direction"><option value="coaxial">Coaxial</option><option value="longitudinal">Longitudinal</option></select></label>
       <label><span>${captureEscape(localText("Anzahl", "Quantity"))}</span><input data-add-color-field="quantity" type="number" min="1" max="50" value="${captureEscape(values.quantity || 1)}" required></label>
       <label><span>${captureEscape(localText("Preis je Spule optional", "Price per spool optional"))}</span><input data-add-color-field="price" type="number" min="0" step="0.01" value="${captureEscape(values.price ?? "")}"><small data-add-color-total></small></label>
+      <label class="checkbox-setting span-2 new-color-partial"><input type="checkbox" data-new-color-partial${values.current_weight_mode && values.current_weight_mode !== "full" ? " checked" : ""}><span>${captureEscape(t("helper.partial_spool"))}</span></label>
+      <div class="partial-weight-grid span-2" data-new-color-partial-fields hidden><label><span>${captureEscape(t("helper.current_stock_as"))}</span><select data-new-color-weight-mode><option value="filament">${captureEscape(t("helper.net_filament_remaining"))}</option><option value="gross">${captureEscape(t("helper.measured_gross_weight"))}</option></select></label><label><span>${captureEscape(t("helper.current_weight_g"))}</span><input data-new-color-weight type="number" min="0" max="20000" step="0.1" value="${captureEscape(values.current_weight ?? "")}"></label></div>
     </div>`;
   row.querySelector('[data-add-color-field="color_mode"]').value = values.color_mode || "single";
+  row.querySelector("[data-new-color-weight-mode]").value = values.current_weight_mode || "filament";
   updateNewColorRow(row);
+  updatePartialColorRow(row);
   return row;
 }
 
@@ -164,6 +260,26 @@ function updateNewColorRow(row) {
   const priceRaw = row.querySelector('[data-add-color-field="price"]')?.value || "";
   const total = row.querySelector("[data-add-color-total]");
   if (total) total.textContent = priceRaw === "" ? "" : localText(`Gesamt: ${formatNumber(quantity * Number(priceRaw), 2)} €`, `Total: €${formatNumber(quantity * Number(priceRaw), 2)}`);
+}
+
+function updatePartialColorRow(row) {
+  if (!row) return;
+  const checkbox = row.querySelector("[data-new-color-partial]");
+  const fields = row.querySelector("[data-new-color-partial-fields]");
+  const weight = row.querySelector("[data-new-color-weight]");
+  const quantity = row.querySelector('[data-add-color-field="quantity"], [data-add-refill-color-field="quantity"]');
+  const checked = Boolean(checkbox?.checked);
+  if (fields) fields.hidden = !checked;
+  if (weight) weight.required = checked;
+  if (quantity) {
+    if (checked) {
+      quantity.dataset.previousMax ||= quantity.max || "50";
+      quantity.value = "1";
+      quantity.max = "1";
+    } else {
+      quantity.max = quantity.dataset.previousMax || "50";
+    }
+  }
 }
 
 function ensureNewColorRow() {
@@ -249,9 +365,13 @@ function newRefillColorRow(values = {}) {
       <label data-add-refill-color-direction hidden><span>${captureEscape(localText("Mehrfarbentyp", "Multi-color type"))}</span><select data-add-refill-color-field="multi_color_direction"><option value="coaxial">Coaxial</option><option value="longitudinal">Longitudinal</option></select></label>
       <label><span>${captureEscape(localText("Anzahl", "Quantity"))}</span><input data-add-refill-color-field="quantity" type="number" min="1" max="50" value="${captureEscape(values.quantity || 1)}" required></label>
       <label><span>${captureEscape(localText("Preis je Einheit optional", "Price per unit optional"))}</span><input data-add-refill-color-field="price" type="number" min="0" step="0.01" value="${captureEscape(values.price ?? "")}"><small data-add-refill-color-total></small></label>
+      <label class="checkbox-setting span-2 new-color-partial"><input type="checkbox" data-new-color-partial${values.current_weight_mode && values.current_weight_mode !== "full" ? " checked" : ""}><span>${captureEscape(t("helper.partial_spool"))}</span></label>
+      <div class="partial-weight-grid span-2" data-new-color-partial-fields hidden><label><span>${captureEscape(t("helper.current_stock_as"))}</span><select data-new-color-weight-mode><option value="filament">${captureEscape(t("helper.net_filament_remaining"))}</option><option value="gross">${captureEscape(t("helper.measured_gross_weight"))}</option></select></label><label><span>${captureEscape(t("helper.current_weight_g"))}</span><input data-new-color-weight type="number" min="0" max="20000" step="0.1" value="${captureEscape(values.current_weight ?? "")}"></label></div>
     </div>`;
   row.querySelector('[data-add-refill-color-field="color_mode"]').value = values.color_mode || "single";
+  row.querySelector("[data-new-color-weight-mode]").value = values.current_weight_mode || "filament";
   updateNewRefillColorRow(row);
+  updatePartialColorRow(row);
   return row;
 }
 
@@ -415,6 +535,50 @@ function carrierLabel(carrier) {
   return `${carrier.name} · ${formatNumber(total)} g${core ? ` (${formatNumber(carrier.body_weight)} + ${formatNumber(core)} g Kern)` : ""} · ${status}`;
 }
 
+function ensureCustomFinishOption() {
+  const select = document.getElementById("capture-finish");
+  if (!select || [...select.options].some((option) => option.value === CUSTOM_FINISH_VALUE)) return;
+  const option = document.createElement("option");
+  option.value = CUSTOM_FINISH_VALUE;
+  option.textContent = t("helper.new_finish_option");
+  select.appendChild(option);
+}
+
+function toggleCustomFinish() {
+  const select = document.getElementById("capture-finish");
+  const wrap = document.getElementById("capture-finish-custom-wrap");
+  const input = document.getElementById("capture-finish-custom");
+  if (!select || !wrap || !input) return;
+  const custom = select.value === CUSTOM_FINISH_VALUE || Boolean(select.selectedOptions[0]?.dataset.customFinishValue);
+  wrap.hidden = !custom;
+  input.required = custom;
+  if (custom) {
+    select.removeAttribute("name");
+    input.name = "finish";
+    if (!input.value && select.selectedOptions[0]?.dataset.customFinishValue) input.value = select.value;
+  } else {
+    select.name = "finish";
+    input.removeAttribute("name");
+  }
+}
+
+function commitCustomFinishValue() {
+  const select = document.getElementById("capture-finish");
+  const input = document.getElementById("capture-finish-custom");
+  if (!select || !input) return;
+  const value = input.value.trim();
+  select.querySelectorAll("option[data-custom-finish-value]").forEach((option) => option.remove());
+  if (!value) return;
+  const option = document.createElement("option");
+  option.value = value;
+  option.textContent = value;
+  option.dataset.customFinishValue = "true";
+  const trigger = [...select.options].find((item) => item.value === CUSTOM_FINISH_VALUE);
+  if (trigger) select.insertBefore(option, trigger);
+  else select.appendChild(option);
+  option.selected = true;
+}
+
 function populateCaptureCatalog() {
   if (!state.catalog) return;
 
@@ -433,7 +597,18 @@ function populateCaptureCatalog() {
   if (additiveTarget) {
     additiveTarget.innerHTML = additives.map((value) => `<label class="additive-option"><input type="checkbox" name="material_additives" value="${captureEscape(value)}"><span>${captureEscape(value)}</span></label>`).join("");
   }
-  fillSelect(document.getElementById("capture-finish"), state.catalog.finishes || ["Normal"], (value) => value, (value) => localizedFinish(value), t("common.please_select"));
+  const finishSelect = document.getElementById("capture-finish");
+  const previousFinish = finishSelect?.value || "";
+  const customFinishActive = previousFinish === CUSTOM_FINISH_VALUE || Boolean(finishSelect?.selectedOptions[0]?.dataset.customFinishValue);
+  fillSelect(finishSelect, state.catalog.finishes || ["Normal"], (value) => value, (value) => localizedFinish(value), t("common.please_select"));
+  ensureCustomFinishOption();
+  if (customFinishActive) {
+    finishSelect.value = CUSTOM_FINISH_VALUE;
+    commitCustomFinishValue();
+  } else if ([...finishSelect.options].some((option) => option.value === previousFinish)) {
+    finishSelect.value = previousFinish;
+  }
+  toggleCustomFinish();
 
   filterProductLineSelect();
   filterRefillProductLineSelect();
@@ -463,6 +638,8 @@ function populateCaptureCatalog() {
   });
   updateExistingCarrierWeight();
   updateExistingRefillFields();
+  refreshDraftCarrierOptions();
+  refreshDraftLocationOptions();
 }
 
 function createUnitRow(values = {}) {
@@ -849,8 +1026,10 @@ function verifyCaptureWrite(result) {
 
 function kpiAssetUrl(name) {
   const script = [...document.scripts].find((item) => /\/static\/js\/capture\.js(?:\?|$)/.test(item.src));
-  const url = new URL(`../img/kpi/${name}.png`, script?.src || document.baseURI);
-  url.searchParams.set("v", "1.0.0.1");
+  const scriptUrl = new URL(script?.src || document.baseURI, document.baseURI);
+  const scriptVersion = scriptUrl.searchParams.get("v") || "";
+  const url = new URL(`../img/kpi/${name}.png`, scriptUrl);
+  if (scriptVersion) url.searchParams.set("v", scriptVersion);
   return url.href;
 }
 
@@ -996,6 +1175,7 @@ function existingPayload(form, mode) {
       units: rows.map((row) => {
         const colorMode = row.querySelector('[data-add-refill-color-field="color_mode"]')?.value || "single";
         const priceRaw = row.querySelector('[data-add-refill-color-field="price"]')?.value || "";
+        const partial = Boolean(row.querySelector("[data-new-color-partial]")?.checked);
         return {
           filament_id: null,
           color_name: row.querySelector('[data-add-refill-color-field="color_name"]')?.value.trim() || "",
@@ -1006,8 +1186,8 @@ function existingPayload(form, mode) {
           quantity: Number(row.querySelector('[data-add-refill-color-field="quantity"]')?.value || 1),
           ...shared,
           price: priceRaw === "" ? null : Number(priceRaw),
-          current_weight_mode: "full",
-          current_weight: null,
+          current_weight_mode: partial ? (row.querySelector("[data-new-color-weight-mode]")?.value || "filament") : "full",
+          current_weight: partial ? Number(row.querySelector("[data-new-color-weight]")?.value || 0) : null,
         };
       }),
     };
@@ -1025,6 +1205,7 @@ function existingPayload(form, mode) {
       units: rows.map((row) => {
         const colorMode = row.querySelector('[data-add-color-field="color_mode"]')?.value || "single";
         const priceRaw = row.querySelector('[data-add-color-field="price"]')?.value || "";
+        const partial = Boolean(row.querySelector("[data-new-color-partial]")?.checked);
         return {
           filament_id: null,
           color_name: row.querySelector('[data-add-color-field="color_name"]')?.value.trim() || "",
@@ -1035,8 +1216,8 @@ function existingPayload(form, mode) {
           quantity: Number(row.querySelector('[data-add-color-field="quantity"]')?.value || 1),
           ...shared,
           price: priceRaw === "" ? null : Number(priceRaw),
-          current_weight_mode: "full",
-          current_weight: null,
+          current_weight_mode: partial ? (row.querySelector("[data-new-color-weight-mode]")?.value || "filament") : "full",
+          current_weight: partial ? Number(row.querySelector("[data-new-color-weight]")?.value || 0) : null,
         };
       }),
     };
@@ -1439,6 +1620,83 @@ function labelEditorPayload(form) {
   };
 }
 
+function saveLabelDraft(form) {
+  if (!form) return;
+  writeJsonStorage(LABEL_DRAFT_STORAGE_KEY, { saved_at: Date.now(), payload: labelEditorPayload(form) });
+}
+
+function applyLabelPayload(form, payload) {
+  if (!form || !payload) return;
+  Object.entries(payload).forEach(([name, value]) => {
+    const field = form.querySelector(`[name="${name}"]`);
+    if (!field) return;
+    if (field.type === "checkbox") field.checked = Boolean(value);
+    else field.value = String(value);
+  });
+  const preset = form.querySelector('[name="preset"]');
+  const key = `${Number(payload.width_mm)}x${Number(payload.height_mm)}`;
+  if (preset) preset.value = [...preset.options].some((option) => option.value === key) ? key : "custom";
+}
+
+function applyCompactLabelContent(form) {
+  if (!form) return;
+  const values = {
+    show_name: true,
+    show_spool_id: true,
+    show_vendor: false,
+    show_material: false,
+    show_weight: false,
+    show_location: false,
+    show_color: false,
+  };
+  Object.entries(values).forEach(([name, checked]) => {
+    const field = form.querySelector(`[name="${name}"]`);
+    if (field) field.checked = checked;
+  });
+  form.querySelector('[name="qr_percent"]').value = "46";
+  form.querySelector('[name="font_scale"]').value = "90";
+  form.querySelector('[name="title_scale"]').value = "100";
+}
+
+function applyLabelZoom(dialog, { center = true } = {}) {
+  const stage = dialog?.querySelector(".label-preview-stage");
+  const canvas = dialog?.querySelector("[data-label-canvas]");
+  const image = dialog?.querySelector("[data-label-preview]");
+  const slider = dialog?.querySelector("[data-label-zoom]");
+  if (!stage || !canvas || !image || !slider) return;
+  const zoom = Math.min(400, Math.max(100, Number(slider.value || 100)));
+  const scale = zoom / 100;
+  const naturalWidth = Math.max(1, Number(image.naturalWidth || 0));
+  const naturalHeight = Math.max(1, Number(image.naturalHeight || 0));
+  if (naturalWidth <= 1 || naturalHeight <= 1) return;
+  const padding = 24;
+  const imageWidth = Math.round(naturalWidth * scale);
+  const imageHeight = Math.round(naturalHeight * scale);
+  const canvasWidth = Math.max(stage.clientWidth, imageWidth + padding * 2);
+  const canvasHeight = Math.max(stage.clientHeight, imageHeight + padding * 2);
+  canvas.style.width = `${canvasWidth}px`;
+  canvas.style.height = `${canvasHeight}px`;
+  image.style.width = `${imageWidth}px`;
+  image.style.height = `${imageHeight}px`;
+  if (center) {
+    requestAnimationFrame(() => {
+      stage.scrollLeft = Math.max(0, (canvasWidth - stage.clientWidth) / 2);
+      stage.scrollTop = Math.max(0, (canvasHeight - stage.clientHeight) / 2);
+    });
+  }
+}
+
+function initializeLabelZoom(dialog) {
+  const stage = dialog?.querySelector(".label-preview-stage");
+  const image = dialog?.querySelector("[data-label-preview]");
+  if (!stage || !image) return;
+  image.addEventListener("load", () => applyLabelZoom(dialog, { center: true }));
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(() => applyLabelZoom(dialog, { center: false })).observe(stage);
+  }
+  requestAnimationFrame(() => applyLabelZoom(dialog, { center: true }));
+}
+
 function labelEditorUrl(spoolId, form) {
   const payload = labelEditorPayload(form);
   const query = new URLSearchParams();
@@ -1485,7 +1743,9 @@ function applyLabelPreset(form, value) {
     form.querySelector('[name="font_scale"]').value = compactDefaults.body;
     form.querySelector('[name="title_scale"]').value = compactDefaults.title;
   }
+  if (["30x20", "25x15"].includes(key)) applyCompactLabelContent(form);
   updateLabelEditorPreview();
+  saveLabelDraft(form);
 }
 
 async function openLabelEditor(spoolId) {
@@ -1502,6 +1762,7 @@ async function openLabelEditor(spoolId) {
     ]);
     const settings = await readJson(settingsResponse);
     const share = await readJson(shareResponse);
+    const zoom = Math.min(400, Math.max(100, Number(readJsonStorage(LABEL_ZOOM_STORAGE_KEY, LEGACY_LABEL_ZOOM_STORAGE_KEY, 200) || 200)));
     const checked = (name) => settings[name] ? " checked" : "";
     content.innerHTML = `<div class="label-editor-layout">
       <div class="label-editor-controls"><span class="eyebrow">${captureEscape(localText(`Spule #${spoolId}`, `Spool #${spoolId}`))}</span><h2>${captureEscape(localText("Etikett & QR-Code gestalten", "Design label & QR code"))}</h2><p class="muted">${captureEscape(localText("Das Etikett enthält den stabilen Helper-Link. Änderungen an der öffentlichen Adresse wirken damit auf neu erzeugte Etiketten.", "The label contains the stable Helper link. Changes to the public address apply to newly generated labels."))}</p>
@@ -1510,16 +1771,21 @@ async function openLabelEditor(spoolId) {
         <div class="label-size-grid"><label><span>${captureEscape(localText("Breite mm", "Width mm"))}</span><input name="width_mm" type="number" min="15" max="100" step="1" value="${captureEscape(settings.width_mm)}"></label><label><span>${captureEscape(localText("Höhe mm", "Height mm"))}</span><input name="height_mm" type="number" min="10" max="80" step="1" value="${captureEscape(settings.height_mm)}"></label></div>
         <div class="label-size-grid"><label><span>${captureEscape(localText("QR-Position", "QR position"))}</span><select name="qr_position"><option value="right"${settings.qr_position === "right" ? " selected" : ""}>${captureEscape(localText("Rechts", "Right"))}</option><option value="left"${settings.qr_position === "left" ? " selected" : ""}>${captureEscape(localText("Links", "Left"))}</option></select></label><label class="label-range-field"><span>${captureEscape(localText("Textgröße", "Text size"))} <b data-font-scale-readout></b></span><input name="font_scale" type="range" min="65" max="160" step="5" value="${captureEscape(settings.font_scale)}"></label></div>
         <div class="label-size-grid"><label class="label-range-field"><span>${captureEscape(localText("Titelgröße", "Title size"))} <b data-title-scale-readout></b></span><input name="title_scale" type="range" min="65" max="160" step="5" value="${captureEscape(settings.title_scale || 100)}"></label><label class="label-range-field"><span>${captureEscape(localText("QR-Anteil", "QR size"))} <b data-qr-scale-readout></b></span><input name="qr_percent" type="range" min="24" max="70" step="1" value="${captureEscape(settings.qr_percent)}"></label></div>
-        <p class="muted label-layout-hint">${captureEscape(localText("Der Name wird automatisch auf maximal zwei Zeilen umgebrochen. Der QR-Bereich inklusive weißer Ruhezone bleibt vollständig reserviert.", "The name wraps automatically to a maximum of two lines. The full QR area, including its white quiet zone, stays reserved."))}</p>
+        <p class="muted label-layout-hint">${captureEscape(t("helper.small_label_hint"))}</p>
         <fieldset class="label-field-options"><legend>${captureEscape(localText("Inhalt", "Content"))}</legend><label><input name="show_name" type="checkbox"${checked("show_name")}><span>${captureEscape(localText("Name", "Name"))}</span></label><label><input name="show_spool_id" type="checkbox"${checked("show_spool_id")}><span>ID</span></label><label><input name="show_vendor" type="checkbox"${checked("show_vendor")}><span>${captureEscape(localText("Hersteller", "Vendor"))}</span></label><label><input name="show_material" type="checkbox"${checked("show_material")}><span>${captureEscape(localText("Material", "Material"))}</span></label><label><input name="show_weight" type="checkbox"${checked("show_weight")}><span>${captureEscape(localText("Restgewicht", "Remaining weight"))}</span></label><label><input name="show_location" type="checkbox"${checked("show_location")}><span>${captureEscape(localText("Lagerort", "Location"))}</span></label><label><input name="show_color" type="checkbox"${checked("show_color")}><span>${captureEscape(localText("Farbfeld", "Color swatch"))}</span></label></fieldset>
       </form><label class="label-link-field"><span>${captureEscape(localText("Kurzziel des QR-Codes", "Short QR-code target"))}</span><input readonly value="${captureEscape(share.short_url || share.url)}" data-label-link></label></div>
-      <div class="label-editor-preview"><div class="label-preview-head"><strong>${captureEscape(localText("Druckvorschau", "Print preview"))}</strong><span data-label-size-readout></span></div><div class="label-preview-stage"><img alt="${captureEscape(localText("Etikettvorschau", "Label preview"))}" data-label-preview></div><p class="muted small-copy">${captureEscape(localText("Die Druckansicht verwendet die gewählte Millimetergröße ohne Seitenrand. Je nach Druckertreiber muss die Skalierung auf 100 % stehen.", "The print view uses the selected millimetre size without page margins. Set the printer driver scale to 100%."))}</p><div class="dialog-actions label-editor-actions"><button class="secondary-button" type="button" data-save-label-settings>${captureEscape(localText("Als Standard speichern", "Save as default"))}</button><a class="secondary-button" data-download-label>${captureEscape(localText("SVG herunterladen", "Download SVG"))}</a><button class="secondary-button" type="button" data-open-label-qr>${captureEscape(localText("QR-Code öffnen", "Open QR code"))}</button><button class="primary-button" type="button" data-print-label>${captureEscape(localText("Etikett drucken", "Print label"))}</button></div></div>
+      <div class="label-editor-preview"><div class="label-preview-head"><strong>${captureEscape(localText("Druckvorschau", "Print preview"))}</strong><span data-label-size-readout></span><label class="label-zoom"><span>${captureEscape(t("helper.zoom"))}</span><input data-label-zoom type="range" min="100" max="400" step="10" value="${zoom}"><b data-label-zoom-readout>${zoom} %</b></label></div><div class="label-preview-stage label-preview-scroll"><div class="label-preview-canvas" data-label-canvas><img class="label-preview-image" alt="${captureEscape(localText("Etikettvorschau", "Label preview"))}" data-label-preview></div></div><p class="muted small-copy">${captureEscape(localText("Die Druckansicht verwendet die gewählte Millimetergröße ohne Seitenrand. Je nach Druckertreiber muss die Skalierung auf 100 % stehen.", "The print view uses the selected millimetre size without page margins. Set the printer driver scale to 100%."))}</p><div class="dialog-actions label-editor-actions"><button class="secondary-button" type="button" data-save-label-settings title="${captureEscape(t("helper.save_default_help"))}">${captureEscape(t("helper.save_default"))}</button><a class="secondary-button" data-download-label>${captureEscape(localText("SVG herunterladen", "Download SVG"))}</a><button class="secondary-button" type="button" data-open-label-qr>${captureEscape(localText("QR-Code öffnen", "Open QR code"))}</button><button class="primary-button" type="button" data-print-label>${captureEscape(localText("Etikett drucken", "Print label"))}</button></div></div>
     </div>`;
     const form = content.querySelector("[data-label-editor-form]");
     const preset = form.querySelector('[name="preset"]');
     const storedPreset = `${Number(settings.width_mm)}x${Number(settings.height_mm)}`;
     preset.value = [...preset.options].some((option) => option.value === storedPreset) ? storedPreset : "custom";
+    const draft = readJsonStorage(LABEL_DRAFT_STORAGE_KEY, LEGACY_LABEL_DRAFT_STORAGE_KEY, null);
+    if (draft?.payload) applyLabelPayload(form, draft.payload);
+    else if (Number(form.width_mm?.value) === 30 && Number(form.height_mm?.value) === 20) applyCompactLabelContent(form);
     updateLabelEditorPreview();
+    initializeLabelZoom(dialog);
+    saveLabelDraft(form);
   } catch (error) {
     content.innerHTML = `<div class="spool-share-error"><strong>${captureEscape(localText("Etikett-Editor nicht verfügbar", "Label editor unavailable"))}</strong><p>${captureEscape(error.message)}</p></div>`;
   }
@@ -1529,15 +1795,19 @@ async function saveLabelEditorSettings(button) {
   const dialog = document.getElementById("label-editor-dialog");
   const form = dialog?.querySelector("[data-label-editor-form]");
   if (!form) return;
+  const payload = labelEditorPayload(form);
   button.disabled = true;
   try {
     const response = await fetch(apiUrl("helper/label-settings"), {
       method: "POST",
       cache: "no-store",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(labelEditorPayload(form)),
+      body: JSON.stringify(payload),
     });
     await readJson(response);
+    saveLabelDraft(form);
+    if (state.locationPreferences) state.locationPreferences.label_template = cloneValue(payload);
+    if (state.catalog?.location_preferences) state.catalog.location_preferences.label_template = cloneValue(payload);
     showToast(localText("Etikett-Standard gespeichert", "Label default saved"));
   } catch (error) {
     showToast(error.message, true);
@@ -1782,10 +2052,17 @@ function physicalKindForSpool(spool) {
 function openSpoolDialog(spool) {
   const dialog = document.getElementById("spool-detail-dialog");
   const content = document.getElementById("spool-detail-content");
+  dialog.dataset.spoolId = String(spool.id);
   const link = `${state.settings?.spoolman_url || "#"}/spool/show/${spool.id}`;
   const additives = spool.material_additives || spool.material_variant || "";
   const subtitle = [spool.vendor_name, spool.material, additives, spool.finish && spool.finish !== "Normal" ? localizedFinish(spool.finish) : ""].filter(Boolean).join(" · ");
+  const colorCode = (Array.isArray(spool.multi_color_hexes) && spool.multi_color_hexes.length
+    ? spool.multi_color_hexes.filter(Boolean)
+    : [spool.color_hex].filter(Boolean))
+    .map((color) => `#${safeColor(color)}`)
+    .join(" / ");
   const additionalRows = [
+    [t("helper.color_code"), colorCode],
     [localText("Spulenform", "Spool form"), localizedSpoolForm(spool.spool_form)],
     [localText("Leergewicht-Quelle", "Tare weight source"), localizedWeightSource(spool.spool_weight_source)],
     [localText("Kern-/Refill-System", "Core/refill system"), spool.core_system],
@@ -1803,26 +2080,36 @@ function openSpoolDialog(spool) {
       <div class="spool-dialog-visual">${spoolVisualSvg(spool)}</div>
       <div class="spool-dialog-copy"><span class="eyebrow">Spule #${captureEscape(spool.id)}</span><h2>${captureEscape(spool.filament_name)}</h2><p>${captureEscape(subtitle)}</p>
         <dl class="detail-list detail-card-grid"><div><dt>${t("spool.remaining")}</dt><dd>${formatWeight(spool.remaining_weight)} · ${formatNumber(spool.percent, spool.percent % 1 ? 1 : 0)} %</dd></div><div><dt>${t("spool.location")}</dt><dd>${captureEscape(effectiveLocation(spool))}</dd></div><div><dt>${t("spool.carrier")}</dt><dd>${captureEscape(localizedCarrier(spool.carrier_type))}</dd></div><div><dt>${t("capture.assignment")}</dt><dd>${captureEscape(friendlyTray(spool.active_tray))}</dd></div></dl>
+        <section class="quick-assignment"><div><span>${captureEscape(t("helper.current_assignment"))}</span><strong>${captureEscape(friendlyTray(spool.active_tray) || t("helper.unassigned"))}</strong></div><button class="primary-button" type="button" data-open-spool-assignment="${captureEscape(spool.id)}">${captureEscape(t("helper.change_assignment"))}</button></section>
         <div class="dialog-actions spool-primary-actions"><button class="primary-button" type="button" data-dialog-add-spool="${captureEscape(spool.filament_id)}">${t("capture.add_spool")}</button><button class="secondary-button" type="button" data-dialog-add-color="${captureEscape(spool.filament_id)}" data-dialog-add-color-refill="${spool.is_refill ? "true" : "false"}" data-dialog-add-color-kind="${captureEscape(physicalKindForSpool(spool))}">${captureEscape(localText("＋ Andere Farbe", "＋ Other color"))}</button><button class="primary-button violet-button" type="button" data-dialog-add-refill="${captureEscape(spool.filament_id)}">${t("capture.add_refill")}</button></div>
         ${maintenancePanelMarkup(spool)}
         ${additionalRows.length ? `<details class="spool-extra-information"><summary>${captureEscape(localText("Zusatzinformationen", "Additional information"))}</summary><dl>${additionalRows.map(([label, value]) => `<div><dt>${captureEscape(label)}</dt><dd>${captureEscape(value)}</dd></div>`).join("")}</dl></details>` : ""}
         ${metadataAttentionLabel(spool) ? `<div class="spool-data-hint" role="note">${captureEscape(metadataAttentionLabel(spool))}</div>` : ""}
-        <details class="capture-extra-details spool-management-details"><summary>${captureEscape(localText("Etikett, Zuweisung & Verwaltung", "Label, assignment & management"))}</summary><div class="spool-management-stack">
+        <details class="capture-extra-details spool-management-details"><summary>${captureEscape(t("helper.label_management"))}</summary><div class="spool-management-stack">
           <section class="spool-share-panel" data-spool-share="${captureEscape(spool.id)}"><span class="muted">${captureEscape(localText("Direktlink wird geladen …", "Loading direct link …"))}</span></section>
-          <section class="spool-sync-panel"><div><strong>${captureEscape(localText("SpoolmanSync-Zuweisung", "SpoolmanSync assignment"))}</strong><p>${captureEscape(localText(`Aktuell: ${friendlyTray(spool.active_tray)}`, `Current: ${friendlyTray(spool.active_tray)}`))}</p></div><button class="secondary-button" type="button" data-open-spool-assignment="${captureEscape(spool.id)}">${captureEscape(localText("Sync-Zuweisung ändern", "Change Sync assignment"))}</button></section>
           ${filamentCorrectionPanelMarkup(spool)}
           ${lifecyclePanelMarkup(spool)}
           <div class="dialog-actions spool-management-footer"><a class="secondary-button" href="${captureEscape(link)}" target="_blank" rel="noreferrer">${t("capture.open_spoolman")}</a></div>
         </div></details>
       </div>
     </div>`;
-  dialog.showModal();
+  if (!dialog.open) dialog.showModal();
   const maintenancePanel = content.querySelector("[data-maintenance-panel]");
   toggleMaintenanceFields(maintenancePanel);
   updateMaintenanceRemainingFields(maintenancePanel);
   const filamentChangePanel = content.querySelector("[data-filament-change-panel]");
   populateCorrectionColors(filamentChangePanel, spool.filament_id);
   loadSpoolShare(spool.id);
+}
+
+function refreshOpenSpoolDialog(spoolId = null) {
+  const dialog = document.getElementById("spool-detail-dialog");
+  if (!dialog?.open) return false;
+  const activeSpoolId = Number(spoolId || dialog.dataset.spoolId || 0);
+  const refreshedSpool = activeSpoolId ? spoolById(activeSpoolId) : null;
+  if (!refreshedSpool) return false;
+  openSpoolDialog(refreshedSpool);
+  return true;
 }
 
 function bindCaptureEvents() {
@@ -1848,6 +2135,10 @@ function bindCaptureEvents() {
   document.getElementById("save-new-capture").addEventListener("click", saveNewCapture);
 
   document.getElementById("capture-material").addEventListener("change", toggleCustomMaterial);
+  document.getElementById("capture-finish")?.addEventListener("change", () => {
+    toggleCustomFinish();
+    if (!document.getElementById("capture-finish-custom-wrap")?.hidden) document.getElementById("capture-finish-custom")?.focus();
+  });
   document.getElementById("capture-vendor-select").addEventListener("change", (event) => {
     const vendorName = document.getElementById("capture-vendor-name");
     const vendor = (state.catalog?.vendors || []).find((item) => String(item.id) === event.target.value);
@@ -1931,6 +2222,14 @@ function bindCaptureEvents() {
   });
 
   document.addEventListener("input", (event) => {
+    if (event.target.id === "capture-finish-custom") {
+      commitCustomFinishValue();
+      toggleCustomFinish();
+    }
+    if (event.target.matches('[data-unit-field="custom_carrier_name"], [data-unit-field="carrier_empty_weight"], [data-unit-field="core_weight"]')) {
+      captureDraftCarrierFromRow(event.target.closest(".capture-unit-row"));
+    }
+    if (event.target.matches("[data-custom-location]")) captureDraftLocationFromInput(event.target);
     const addColorRow = event.target.closest(".add-color-row:not(.refill-color-row)");
     if (addColorRow) {
       if (event.target.matches("[data-add-color-picker]")) {
@@ -1960,7 +2259,20 @@ function bindCaptureEvents() {
       if (event.target.matches("[data-filament-change-secondary-picker]")) syncColorInputPair(correctionPanel, "[data-filament-change-secondary]", "[data-filament-change-secondary-picker]", event.target);
       if (event.target.matches("[data-filament-change-secondary]")) syncColorInputPair(correctionPanel, "[data-filament-change-secondary]", "[data-filament-change-secondary-picker]", event.target);
     }
-    if (event.target.closest("[data-label-editor-form]")) updateLabelEditorPreview();
+    if (event.target.closest("[data-label-editor-form]")) {
+      const form = event.target.closest("[data-label-editor-form]");
+      updateLabelEditorPreview();
+      window.clearTimeout(saveLabelDraft.timeout);
+      saveLabelDraft.timeout = window.setTimeout(() => saveLabelDraft(form), 120);
+    }
+    if (event.target.matches("[data-label-zoom]")) {
+      const zoom = Number(event.target.value || 200);
+      const dialog = event.target.closest("#label-editor-dialog");
+      const readout = dialog?.querySelector("[data-label-zoom-readout]");
+      if (readout) readout.textContent = `${zoom} %`;
+      try { localStorage.setItem(LABEL_ZOOM_STORAGE_KEY, String(zoom)); } catch (_error) { /* optional */ }
+      applyLabelZoom(dialog, { center: true });
+    }
     const remainingValue = event.target.closest("[data-maintenance-remaining-value]");
     if (remainingValue) updateMaintenanceRemainingFields(remainingValue.closest("[data-maintenance-panel]"));
     const tareWeight = event.target.closest("[data-maintenance-weight]");
@@ -1972,9 +2284,17 @@ function bindCaptureEvents() {
     if (addColorRow) updateNewColorRow(addColorRow);
     const addRefillColorRow = event.target.closest(".refill-color-row");
     if (addRefillColorRow) updateNewRefillColorRow(addRefillColorRow);
+    if (event.target.matches("[data-new-color-partial]")) updatePartialColorRow(event.target.closest(".add-color-row"));
+    if (event.target.matches('[data-unit-field="carrier_type"]')) refreshDraftCarrierOptions();
+    if (event.target.matches('[data-unit-field="location"]')) refreshDraftLocationOptions();
+    if (event.target.matches('[data-unit-field="spool_weight_source"]')) captureDraftCarrierFromRow(event.target.closest(".capture-unit-row"));
     const preset = event.target.closest('[data-label-editor-form] [name="preset"]');
     if (preset && preset.value !== "custom") applyLabelPreset(preset.form, preset.value);
-    else if (event.target.closest("[data-label-editor-form]")) updateLabelEditorPreview();
+    else if (event.target.closest("[data-label-editor-form]")) {
+      const form = event.target.closest("[data-label-editor-form]");
+      updateLabelEditorPreview();
+      saveLabelDraft(form);
+    }
   });
 
   document.addEventListener("click", (event) => {

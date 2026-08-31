@@ -8,7 +8,8 @@ export RPTM_LOG_LEVEL="${LOG_LEVEL}"
 export RPTM_SPOOLMAN_URL="${SPOOLMAN_URL}"
 export RPTM_SPOOLMAN_TIMEOUT="${SPOOLMAN_TIMEOUT}"
 
-bashio::log.info "Starte RPTM Spoolman Helper v1.1.0"
+APP_VERSION="$(/opt/rptm-venv/bin/python -c 'from app.core.version import VERSION; print(VERSION)')"
+bashio::log.info "Starte RPTM Spoolman Helper v${APP_VERSION}"
 bashio::log.info "Webserver lauscht auf Port 8765"
 bashio::log.info "Spoolman wird über ${SPOOLMAN_URL} angesprochen"
 
